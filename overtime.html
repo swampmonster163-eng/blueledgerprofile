@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,7 +30,7 @@ dd{margin:0}
 </head>
 <body>
 <main>
-<a href="/">Blue Ledger home</a>
+<a href="./index.html">Blue Ledger home</a>
 <h1 id="title"></h1>
 <nav>
 <a href="#pay" id="nav-pay">Top Overtime Earners</a>
@@ -40,14 +41,14 @@ dd{margin:0}
 <p>Source: NYC Open Data, Citywide Payroll. Includes all Police Department employees, uniformed and civilian. Base is regular gross pay for the fiscal year, not the listed salary rate.</p>
 </main>
 
-<script>
-const API = "https://data.cityofnewyork.us/api/v3/views/k397-673e/query.json";
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
-// Paste your NYC Open Data app token here.
-const APP_TOKEN = "PASTE_YOUR_APP_TOKEN_HERE";
+<script>
+const PAYROLL_FILE = "./payroll.csv";
 
 const cache = {};
 let year;
+let payrollData;
 
 const $ = id => document.getElementById(id);
 
@@ -84,80 +85,82 @@ function extractRows(data) {
   return [];
 }
 
-async function query(soql) {
-  const headers = {
-    "Content-Type": "application/json",
-    "Accept": "application/json"
-  };
+// Load payroll.csv instead of querying NYC Open Data.
+async function query() {
+  if (payrollData) return payrollData;
 
-  if (APP_TOKEN && APP_TOKEN !== "PASTE_YOUR_APP_TOKEN_HERE") {
-    headers["X-App-Token"] = APP_TOKEN;
-  }
-
-  const response = await fetch(API, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      query: soql,
-      page: {
-        pageSize: 100,
-        pageNumber: 1
-      }
-    })
-  });
+  const response = await fetch(PAYROLL_FILE);
 
   if (!response.ok) {
-    const message = await response.text();
-
-    if (response.status === 401 || response.status === 403) {
-      throw new Error(
-        "NYC Open Data requires a valid app token. Add your token in APP_TOKEN."
-      );
-    }
-
     throw new Error(
-      "NYC Open Data returned HTTP " + response.status +
-      ": " + message.slice(0, 250)
+      "Payroll file could not be loaded. HTTP " +
+      response.status +
+      ". Make sure payroll.csv is in the same directory as overtime.html."
     );
   }
 
-  const data = await response.json();
-  return extractRows(data);
+  const csv = await response.text();
+
+  if (typeof Papa === "undefined") {
+    throw new Error("CSV parser failed to load.");
+  }
+
+  const parsed = Papa.parse(csv, {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: h =>
+      h.trim().toLowerCase().replace(/\W+/g, "_")
+  });
+
+  if (parsed.errors.length && !parsed.data.length) {
+    throw new Error("Could not parse payroll.csv.");
+  }
+
+  payrollData = parsed.data;
+  return payrollData;
 }
 
+// Determine the latest fiscal year in the CSV.
 async function getLatestYear() {
   if (year) return year;
 
-  const rows = await query(
-    "SELECT MAX(fiscal_year) AS y " +
-    "WHERE agency_name = 'POLICE DEPARTMENT'"
-  );
+  const rows = await query();
 
-  if (!rows.length || !rows[0].y) {
-    throw new Error("Could not determine the latest payroll fiscal year.");
+  const years = rows
+    .map(p => Number(p.fiscal_year))
+    .filter(y => Number.isFinite(y) && y > 0);
+
+  if (!years.length) {
+    throw new Error("Could not determine the latest payroll fiscal year. Check the CSV fiscal_year column.");
   }
 
-  year = Number(rows[0].y);
+  year = Math.max(...years);
   return year;
 }
 
+// Filter and rank the CSV records locally.
 async function getRankings(view) {
   if (cache[view]) return cache[view];
 
   const field = view === "hours" ? "ot_hours" : "total_ot_paid";
   const latest = await getLatestYear();
+  const rows = await query();
 
-  const sql =
-    "SELECT first_name, mid_init, last_name, title_description, " +
-    "regular_gross_paid, total_ot_paid, total_other_pay, ot_hours, " +
-    "base_salary, fiscal_year " +
-    "WHERE agency_name = 'POLICE DEPARTMENT' " +
-    "AND fiscal_year = " + latest + " " +
-    "AND " + field + " IS NOT NULL " +
-    "ORDER BY " + field + " DESC " +
-    "LIMIT 100";
+  const toNumber = value => {
+    const n = Number(String(value || "0").replace(/[$,]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
 
-  cache[view] = await query(sql);
+  cache[view] = rows
+    .filter(p =>
+      !p.agency_name ||
+      p.agency_name.trim().toUpperCase() === "POLICE DEPARTMENT"
+    )
+    .filter(p => Number(p.fiscal_year) === latest)
+    .filter(p => toNumber(p[field]) > 0)
+    .sort((a, b) => toNumber(b[field]) - toNumber(a[field]))
+    .slice(0, 100);
+
   return cache[view];
 }
 
