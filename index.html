@@ -1,363 +1,62 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blue Ledger | Officer Search</title>
-<style>
-:root {
-  --bg:#f3f5f7; --fg:#14233b; --mut:#64748b;
-  --line:#d5dce5; --blue:#1f4e8c; --gold:#d39b22;
-}
-* { box-sizing:border-box; }
-body {
-  background:var(--bg); color:var(--fg);
-  font:16px/1.55 system-ui,sans-serif;
-  max-width:850px; margin:auto; padding:20px;
-}
-header {
-  display:flex; justify-content:space-between;
-  align-items:center; gap:12px; margin-bottom:35px;
-}
-header a { color:var(--fg); text-decoration:none; }
-.nav {
-  border:1px solid var(--line); padding:8px 12px;
-  border-radius:6px; font-size:14px;
-}
-h1,h2 { font-family:Georgia,serif; }
-h1 { font-size:36px; }
-h2 { border-top:2px solid var(--fg); padding-top:12px; margin-top:30px; }
-p { color:var(--mut); }
-.search {
-  display:flex; gap:10px; flex-wrap:wrap;
-  background:white; padding:16px; border:1px solid var(--line);
-  border-radius:9px;
-}
-input {
-  flex:1; min-width:180px; padding:12px;
-  border:1px solid var(--line); border-radius:5px;
-  font:inherit;
-}
-button {
-  background:var(--blue); color:white; border:0;
-  border-radius:5px; padding:12px 20px;
-  font:inherit; cursor:pointer;
-}
-button:disabled { opacity:.6; }
-.result {
-  background:white; border:1px solid var(--line);
-  border-radius:8px; padding:15px; margin:12px 0;
-}
-.result button { width:100%; text-align:left; }
-.small { font-size:13px; color:var(--mut); }
-.metric {
-  background:white; border:1px solid var(--line);
-  border-radius:7px; padding:13px;
-}
-.metric strong { display:block; font-size:25px; }
-.metrics {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-  gap:10px; margin:18px 0;
-}
-table { width:100%; border-collapse:collapse; background:white; }
-td,th { padding:10px; text-align:left; border-bottom:1px solid var(--line); }
-a { color:var(--blue); }
-#status { margin:18px 0; }
-footer { border-top:1px solid var(--line); margin-top:35px; padding-top:15px; }
-</style>
-</head>
-<body>
-
-<header>
-  <a href="./index.html"><strong>BLUE LEDGER</strong></a>
-  <a class="nav" href="./overtime.html">Overtime Rankings</a>
-</header>
-
-<h1>Officer Search</h1>
-<p>Search NYPD personnel using publicly available New York City datasets.</p>
-
-<form class="search" id="searchForm">
-  <input id="query" placeholder="Officer name or shield number"
-         aria-label="Officer name or shield number" required>
-  <button id="searchButton">Search</button>
-</form>
-
-<div id="status">Enter an officer's name or shield number.</div>
-<div id="results"></div>
-<div id="profile"></div>
-
-<footer class="small">
-  Data sources:
-  <a href="https://data.cityofnewyork.us/d/pmsy-ewrc">NYPD Officer Profile</a> ·
-  <a href="https://data.cityofnewyork.us/d/i9n8-a8ed">Department Recognitions</a> ·
-  <a href="https://data.cityofnewyork.us/d/k397-673e">NYC Payroll</a>.
-  Blue Ledger is an independent presentation of public information,
-  not an official NYPD website.
-</footer>
-
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Blue Ledger</title>
+<style>:root{color-scheme:light;--bg:#f3f5f7;--fg:#14233b;--mut:#566176;--line:#cfd6df;--a:#1f4e8c;--b:#d39b22;--c:#6f9c8d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a2b;--fg:#e8edf4;--mut:#9eabc0;--line:#2c3a52;--a:#6ea3e8}}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif;max-width:52rem;margin:auto;padding:1rem}
+h1,h2,.total{font-family:Charter,Georgia,serif;line-height:1.15}h2{border-top:2px solid var(--fg);padding-top:.6rem;margin-top:2.5rem}
+a{color:var(--a)}input,button{font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px}input{width:60%}
+p{color:var(--mut)}.total{font-size:3rem;color:var(--fg);margin:0}.bar{display:flex;height:2.2rem}
+ul{list-style:none;padding:0}li{display:flex;gap:.6rem;align-items:center;border-bottom:1px solid var(--line);padding:.4rem 0}
+li b{width:.9rem;height:.9rem}li span{margin-left:auto}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;vertical-align:top;padding:.45rem;border-bottom:1px solid var(--line)}</style>
+<a href="#"><strong>Blue Ledger</strong></a>
+<form><input id=q placeholder="Name or shield number" aria-label="Name or shield number"> <button>Search</button></form>
+<main></main>
+<p>Sources: NYPD Officer Profile (spreadsheets via 50-a.org) and NYC Open Data. Records may be incomplete. An allegation is not a finding of wrongdoing.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script>
-const BASE = "https://data.cityofnewyork.us/api/v3/views/";
-
-const DATA = {
-  officers: "pmsy-ewrc",
-  awards: "i9n8-a8ed"
-};
-
-const $ = id => document.getElementById(id);
-const cache = {};
-
-const escapeHTML = value =>
-  String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
-  }[c]));
-
-const number = value =>
-  Number(value || 0).toLocaleString("en-US");
-
-function parseCSV(text) {
-  const rows = [];
-  let row = [], field = "", quoted = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') {
-        quoted = false;
-      } else {
-        field += c;
-      }
-    } else if (c === '"') {
-      quoted = true;
-    } else if (c === ",") {
-      row.push(field);
-      field = "";
-    } else if (c === "\n") {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (c !== "\r") {
-      field += c;
-    }
-  }
-
-  if (field.length || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-
-  if (!rows.length) return [];
-
-  const headers = rows.shift().map(h =>
-    h.trim().toLowerCase().replace(/^\uFEFF/, "")
-  );
-
-  return rows.filter(r => r.some(v => v.trim())).map(r => {
-    const obj = {};
-    headers.forEach((h, i) => obj[h] = r[i] ?? "");
-    return obj;
-  });
+const main=document.querySelector('main'),cache={};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=f=>cache[f]??=fetch('nypd/'+f+'.csv').then(r=>{if(!r.ok)throw Error(f+' download failed');return r.text()})
+ .then(t=>Papa.parse(t,{header:true,skipEmptyLines:true,transformHeader:h=>h.trim().toLowerCase().replace(/\W+/g,'_')}).data)
+ .catch(e=>{delete cache[f];throw e});
+const open=async(id,q)=>{const r=await fetch('https://data.cityofnewyork.us/resource/'+id+'.json?'+new URLSearchParams(q));if(!r.ok)throw Error('NYC Open Data request failed');return r.json()};
+const taxOf=r=>r.taxid??r.tax_id;
+function table(rows){if(!rows.length)return'<p>No records in this source.</p>';
+ const cols=Object.keys(rows[0]).filter(c=>!['taxid','tax_id'].includes(c)&&!c.startsWith('timestamp'));
+ const cell=v=>String(v??'').startsWith('https://')?`<a href="${esc(v)}">Open</a>`:esc(v);
+ return'<div class=scroll><table><tr>'+cols.map(c=>`<th>${esc(c.replaceAll('_',' '))}`).join('')+rows.map(r=>'<tr>'+cols.map(c=>`<td>${cell(r[c])}`).join('')).join('')+'</table></div>'}
+const day=s=>{s=String(s||'').split(/[T ]/)[0];if(!s.includes('/'))return s;const[m,d,y]=s.split('/');return`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`};
+const num=v=>Number(v)||0,money=v=>'$'+Math.round(v).toLocaleString('en-US'),sql=s=>"'"+String(s||'').toUpperCase().replaceAll("'","''")+"'";
+async function pay(o){
+ let rows=(await open('k397-673e',{$where:`agency_name='POLICE DEPARTMENT' AND upper(last_name)=${sql(o.last_name)} AND upper(first_name)=${sql(o.first_name)}`,$limit:5000}))
+  .filter(r=>day(r.agency_start_date)===day(o.appointment_date));
+ const mi=r=>String(r.mid_init||'').toUpperCase();
+ if(new Set(rows.map(mi)).size>1)rows=rows.filter(r=>mi(r)===(o.middle_initial||'').toUpperCase());
+ if(!rows.length)return'<p>No confident payroll match. We don’t guess between similar names.</p>';
+ const year=Math.max(...rows.map(r=>num(r.fiscal_year)));rows=rows.filter(r=>num(r.fiscal_year)===year);
+ const sum=k=>rows.reduce((t,r)=>t+num(r[k]),0);
+ const parts=[['Regular pay',sum('regular_gross_paid'),'a'],['Overtime',sum('total_ot_paid'),'b'],['Other pay',sum('total_other_pay'),'c']];
+ const scale=parts.reduce((t,p)=>t+Math.max(p[1],0),0)||1;
+ return`<p class=total>${money(parts.reduce((t,p)=>t+p[1],0))}</p><p>Paid in fiscal year ${year}</p><div class=bar>${parts.map(p=>`<i style="width:${Math.max(p[1],0)/scale*100}%;background:var(--${p[2]})"></i>`).join('')}</div><ul>${parts.map(p=>`<li><b style="background:var(--${p[2]})"></b>${p[0]}<span>${money(p[1])}</span></li>`).join('')}</ul><p>Base salary rate ${money(Math.max(...rows.map(r=>num(r.base_salary))))}. ${Math.round(sum('ot_hours'))} overtime hours. Matched by name and start date.</p>`}
+async function fill(id,job){const el=document.getElementById(id);try{const h=await job();el.innerHTML=h}catch(e){el.innerHTML=`<p>Couldn’t load this: ${esc(e.message)}. Reload to try again.</p>`}}
+let turn=0;
+async function show(){
+ const mine=++turn,[kind,v='']=location.hash.slice(1).split('=');
+ if(!v){main.innerHTML='<h1>Look up an NYPD officer</h1>';return}
+ main.innerHTML='<p>Loading records…</p>';
+ try{const all=await get('officers');if(mine!==turn)return;
+  if(kind==='s'){const q=decodeURIComponent(v).toUpperCase().trim(),w=q.split(/[\s,]+/);
+   const hits=all.filter(o=>/^\d+$/.test(q)?o.shield_no===q:w.every(x=>o.full_name.toUpperCase().includes(x))).slice(0,100);
+   main.innerHTML=hits.map(o=>`<p><a href="#o=${esc(o.taxid)}">${esc(o.full_name)}</a><br>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}</p>`).join('')||'<p>No officers found. Try a last name only.</p>';return}
+  const o=all.find(x=>x.taxid===v);if(!o){main.innerHTML='<p>No officer with that ID.</p>';return}
+  const sec=(id,title)=>`<h2>${title}</h2><div id=${id}><p>Loading…</p></div>`;
+  main.innerHTML=`<h1>${esc(o.full_name)}</h1><p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. Appointed ${esc(o.appointment_date)}.</p>`
+   +sec('pay','Pay')+`<h2>Arrests: ${esc(o.arrest_count||0)}</h2>`+table(['felony','misdemeanor','violation','infraction','other'].map(t=>({type:t,count:o['arrests_'+t]||0})))
+   +sec('awards',`Department recognitions: ${esc(o.recognition_count||0)}`)+sec('ccrb','CCRB allegations')+sec('discipline','Department discipline')+sec('documents','Documents')+sec('ranks','Rank history');
+  fill('pay',()=>pay(o));
+  fill('ccrb',async()=>table(await open('6xgr-kwjq',{tax_id:o.taxid,$limit:1000})));
+  for(const f of ['awards','discipline','documents','ranks'])fill(f,async()=>table((await get(f)).filter(r=>taxOf(r)===o.taxid)));
+ }catch(e){main.innerHTML=`<p>Couldn’t load records: ${esc(e.message)}. Reload to try again.</p>`}
 }
-
-async function loadDataset(name) {
-  if (cache[name]) return cache[name];
-
-  cache[name] = (async () => {
-    const url = BASE + DATA[name] + "/export.csv";
-
-    const response = await fetch(url, {
-      method: "GET",
-      mode: "cors",
-      credentials: "omit"
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        name + " download failed (HTTP " + response.status + ")"
-      );
-    }
-
-    const csv = await response.text();
-
-    if (!csv || !csv.trim()) {
-      throw new Error(name + " dataset returned no records");
-    }
-
-    return parseCSV(csv);
-  })().catch(error => {
-    delete cache[name];
-    throw error;
-  });
-
-  return cache[name];
-}
-
-function normalize(value) {
-  return String(value ?? "").trim().toUpperCase();
-}
-
-async function searchOfficers(query) {
-  const officers = await loadDataset("officers");
-  const q = normalize(query);
-
-  if (/^\d+$/.test(q)) {
-    return officers.filter(o => normalize(o.shield) === q).slice(0, 100);
-  }
-
-  const words = q.split(/[\s,]+/).filter(Boolean);
-
-  return officers.filter(o => {
-    const name = normalize(o.name);
-    return words.every(word => name.includes(word));
-  }).slice(0, 100);
-}
-
-function displayResults(rows) {
-  $("results").innerHTML = "";
-  $("profile").innerHTML = "";
-
-  if (!rows.length) {
-    $("status").textContent = "No matching officers found.";
-    return;
-  }
-
-  $("status").textContent =
-    rows.length + " matching officer records.";
-
-  $("results").innerHTML = rows.map((o, i) => `
-    <div class="result">
-      <strong>${escapeHTML(o.name)}</strong>
-      <div class="small">
-        ${escapeHTML(o.rank)} · ${escapeHTML(o.command)}
-        · Shield ${escapeHTML(o.shield)}
-      </div>
-      <button style="margin-top:12px"
-        onclick="openProfile(${i})">
-        View officer profile
-      </button>
-    </div>
-  `).join("");
-
-  window.currentResults = rows;
-}
-
-async function loadAwards(profileId) {
-  const awards = await loadDataset("awards");
-
-  return awards.filter(a =>
-    String(a.profile_id || "").trim() === String(profileId).trim()
-  );
-}
-
-async function openProfile(index) {
-  const officer = window.currentResults[index];
-
-  $("profile").innerHTML = "<p>Loading officer profile...</p>";
-  $("profile").scrollIntoView({ behavior: "smooth" });
-
-  try {
-    const awards = await loadAwards(officer.profile_id);
-
-    const awardName = a =>
-      a.award || a.award_name || a.recognition || a.name || "Department recognition";
-
-    const awardDate = a =>
-      a.date || a.recognition_date || a.award_date || "Not listed";
-
-    $("profile").innerHTML = `
-      <h2>${escapeHTML(officer.name)}</h2>
-
-      <p>
-        ${escapeHTML(officer.rank)} ·
-        ${escapeHTML(officer.command)}
-      </p>
-
-      <div class="metrics">
-        <div class="metric">
-          <strong>${escapeHTML(officer.shield || "—")}</strong>
-          <span class="small">Shield number</span>
-        </div>
-
-        <div class="metric">
-          <strong>${number(officer.arrests_total)}</strong>
-          <span class="small">Recorded arrests</span>
-        </div>
-
-        <div class="metric">
-          <strong>${number(officer.department_recognitions)}</strong>
-          <span class="small">Recognitions</span>
-        </div>
-      </div>
-
-      <p>
-        Appointment date:
-        ${escapeHTML(officer.appointment_date || "Not listed")}
-      </p>
-
-      <p class="small">
-        Officer data updated:
-        ${escapeHTML(officer.export_date || "Not listed")}
-      </p>
-
-      <h2>Department Recognitions</h2>
-
-      ${
-        awards.length
-        ? `<table>
-            <tr><th>Recognition</th><th>Date</th></tr>
-            ${awards.map(a => `
-              <tr>
-                <td>${escapeHTML(awardName(a))}</td>
-                <td>${escapeHTML(awardDate(a))}</td>
-              </tr>
-            `).join("")}
-          </table>`
-        : "<p>No individual recognition records found.</p>"
-      }
-
-      <h2>Payroll</h2>
-      <p>
-        Payroll lookup is temporarily disabled while we transition
-        the payroll data source to the new API. No unverified
-        employee matches are displayed.
-      </p>
-    `;
-
-  } catch (error) {
-    $("profile").innerHTML =
-      "<p>Could not load profile details: " +
-      escapeHTML(error.message) + "</p>";
-  }
-}
-
-$("searchForm").addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const query = $("query").value.trim();
-  if (!query) return;
-
-  $("searchButton").disabled = true;
-  $("status").textContent = "Loading officer directory...";
-  $("results").innerHTML = "";
-  $("profile").innerHTML = "";
-
-  try {
-    const rows = await searchOfficers(query);
-    displayResults(rows);
-  } catch (error) {
-    $("status").textContent =
-      "Search failed: " + error.message;
-  } finally {
-    $("searchButton").disabled = false;
-  }
-});
+document.querySelector('form').onsubmit=e=>{e.preventDefault();location.hash='s='+encodeURIComponent(document.getElementById('q').value)};
+onhashchange=show;show();
 </script>
-
-</body>
-</html>
