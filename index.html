@@ -97,15 +97,15 @@ footer { border-top:1px solid var(--line); margin-top:35px; padding-top:15px; }
 </footer>
 
 <script>
-const API = "https://data.cityofnewyork.us/resource/";
+const BASE = "https://data.cityofnewyork.us/api/v3/views/";
 
 const DATA = {
   officers: "pmsy-ewrc",
-  awards: "i9n8-a8ed",
-  payroll: "k397-673e"
+  awards: "i9n8-a8ed"
 };
 
 const $ = id => document.getElementById(id);
+const cache = {};
 
 const escapeHTML = value =>
   String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -113,49 +113,116 @@ const escapeHTML = value =>
     '"':"&quot;", "'":"&#39;"
   }[c]));
 
-const money = value =>
-  Number(value || 0).toLocaleString("en-US", {
-    style:"currency", currency:"USD", maximumFractionDigits:0
-  });
+const number = value =>
+  Number(value || 0).toLocaleString("en-US");
 
-const number = value => Number(value || 0).toLocaleString("en-US");
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
 
-async function getData(dataset, params = {}) {
-  const url = new URL(API + dataset + ".json");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
 
-  Object.entries(params).forEach(([key,value]) =>
-    url.searchParams.set(key,value)
-  );
-
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error("Data source returned HTTP " + response.status);
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') {
+        quoted = false;
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      quoted = true;
+    } else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (c !== "\r") {
+      field += c;
+    }
   }
 
-  return response.json();
+  if (field.length || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  if (!rows.length) return [];
+
+  const headers = rows.shift().map(h =>
+    h.trim().toLowerCase().replace(/^\uFEFF/, "")
+  );
+
+  return rows.filter(r => r.some(v => v.trim())).map(r => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = r[i] ?? "");
+    return obj;
+  });
 }
 
-// Search the official NYPD officer directory.
-async function searchOfficers(query) {
-  const q = query.trim();
+async function loadDataset(name) {
+  if (cache[name]) return cache[name];
 
-  const where = /^\d+$/.test(q)
-    ? "shield='" + q.replace(/'/g,"''") + "'"
-    : "upper(name) like '%" +
-      q.toUpperCase().replace(/'/g,"''") + "%'";
+  cache[name] = (async () => {
+    const url = BASE + DATA[name] + "/export.csv";
 
-  return getData(DATA.officers, {
-    "$where":where,
-    "$select":"profile_id,name,rank,command,shield,appointment_date,arrests_total,department_recognitions,export_date",
-    "$limit":"50",
-    "$order":"name ASC"
+    const response = await fetch(url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit"
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        name + " download failed (HTTP " + response.status + ")"
+      );
+    }
+
+    const csv = await response.text();
+
+    if (!csv || !csv.trim()) {
+      throw new Error(name + " dataset returned no records");
+    }
+
+    return parseCSV(csv);
+  })().catch(error => {
+    delete cache[name];
+    throw error;
   });
+
+  return cache[name];
+}
+
+function normalize(value) {
+  return String(value ?? "").trim().toUpperCase();
+}
+
+async function searchOfficers(query) {
+  const officers = await loadDataset("officers");
+  const q = normalize(query);
+
+  if (/^\d+$/.test(q)) {
+    return officers.filter(o => normalize(o.shield) === q).slice(0, 100);
+  }
+
+  const words = q.split(/[\s,]+/).filter(Boolean);
+
+  return officers.filter(o => {
+    const name = normalize(o.name);
+    return words.every(word => name.includes(word));
+  }).slice(0, 100);
 }
 
 function displayResults(rows) {
+  $("results").innerHTML = "";
+  $("profile").innerHTML = "";
+
   if (!rows.length) {
-    $("results").innerHTML = "";
     $("status").textContent = "No matching officers found.";
     return;
   }
@@ -163,7 +230,7 @@ function displayResults(rows) {
   $("status").textContent =
     rows.length + " matching officer records.";
 
-  $("results").innerHTML = rows.map((o,i) => `
+  $("results").innerHTML = rows.map((o, i) => `
     <div class="result">
       <strong>${escapeHTML(o.name)}</strong>
       <div class="small">
@@ -180,112 +247,74 @@ function displayResults(rows) {
   window.currentResults = rows;
 }
 
-// Load department recognitions using the official profile ID.
 async function loadAwards(profileId) {
-  return getData(DATA.awards, {
-    "$where":"profile_id='" +
-      profileId.replace(/'/g,"''") + "'",
-    "$select":"date,award",
-    "$order":"date DESC",
-    "$limit":"500"
-  });
-}
+  const awards = await loadDataset("awards");
 
-// Optional payroll lookup.
-// Name and appointment date are used as matching checks.
-// Ambiguous matches are not presented as confirmed.
-async function loadPayroll(officer) {
-  const name = String(officer.name || "").trim();
-
-  if (!name.includes(",")) return null;
-
-  const parts = name.split(",");
-  const last = parts[0].trim().toUpperCase();
-  const first = parts[1].trim().split(/\s+/)[0].toUpperCase();
-
-  const rows = await getData(DATA.payroll, {
-    "$where":
-      "agency_name='POLICE DEPARTMENT' AND " +
-      "upper(last_name)='" + last.replace(/'/g,"''") + "' AND " +
-      "upper(first_name)='" + first.replace(/'/g,"''") + "'",
-    "$limit":"500"
-  });
-
-  const appointment = String(officer.appointment_date || "").slice(0,10);
-
-  const matches = rows.filter(r =>
-    String(r.agency_start_date || "").slice(0,10) === appointment
+  return awards.filter(a =>
+    String(a.profile_id || "").trim() === String(profileId).trim()
   );
-
-  if (matches.length !== 1) return null;
-
-  const latestYear = Math.max(
-    ...matches.map(r => Number(r.fiscal_year) || 0)
-  );
-
-  const latest = matches.filter(r =>
-    Number(r.fiscal_year) === latestYear
-  );
-
-  return {
-    year:latestYear,
-    regular:latest.reduce((s,r)=>s+Number(r.regular_gross_paid||0),0),
-    overtime:latest.reduce((s,r)=>s+Number(r.total_ot_paid||0),0),
-    other:latest.reduce((s,r)=>s+Number(r.total_other_pay||0),0),
-    hours:latest.reduce((s,r)=>s+Number(r.ot_hours||0),0)
-  };
 }
 
 async function openProfile(index) {
-  const o = window.currentResults[index];
+  const officer = window.currentResults[index];
 
   $("profile").innerHTML = "<p>Loading officer profile...</p>";
-  $("profile").scrollIntoView({behavior:"smooth"});
+  $("profile").scrollIntoView({ behavior: "smooth" });
 
   try {
-    const [awards,payroll] = await Promise.all([
-      loadAwards(o.profile_id),
-      loadPayroll(o).catch(() => null)
-    ]);
+    const awards = await loadAwards(officer.profile_id);
+
+    const awardName = a =>
+      a.award || a.award_name || a.recognition || a.name || "Department recognition";
+
+    const awardDate = a =>
+      a.date || a.recognition_date || a.award_date || "Not listed";
 
     $("profile").innerHTML = `
-      <h2>${escapeHTML(o.name)}</h2>
+      <h2>${escapeHTML(officer.name)}</h2>
+
       <p>
-        ${escapeHTML(o.rank)} · ${escapeHTML(o.command)}
+        ${escapeHTML(officer.rank)} ·
+        ${escapeHTML(officer.command)}
       </p>
 
       <div class="metrics">
         <div class="metric">
-          <strong>${escapeHTML(o.shield)}</strong>
+          <strong>${escapeHTML(officer.shield || "—")}</strong>
           <span class="small">Shield number</span>
         </div>
+
         <div class="metric">
-          <strong>${number(o.arrests_total)}</strong>
+          <strong>${number(officer.arrests_total)}</strong>
           <span class="small">Recorded arrests</span>
         </div>
+
         <div class="metric">
-          <strong>${number(o.department_recognitions)}</strong>
+          <strong>${number(officer.department_recognitions)}</strong>
           <span class="small">Recognitions</span>
         </div>
       </div>
 
-      <p>Appointment date:
-        ${escapeHTML(o.appointment_date || "Not listed")}
+      <p>
+        Appointment date:
+        ${escapeHTML(officer.appointment_date || "Not listed")}
       </p>
+
       <p class="small">
-        Officer profile data date:
-        ${escapeHTML(o.export_date || "Not listed")}
+        Officer data updated:
+        ${escapeHTML(officer.export_date || "Not listed")}
       </p>
 
       <h2>Department Recognitions</h2>
+
       ${
         awards.length
         ? `<table>
-            <tr><th>Award</th><th>Date</th></tr>
+            <tr><th>Recognition</th><th>Date</th></tr>
             ${awards.map(a => `
               <tr>
-                <td>${escapeHTML(a.award)}</td>
-                <td>${escapeHTML(a.date || "Not listed")}</td>
+                <td>${escapeHTML(awardName(a))}</td>
+                <td>${escapeHTML(awardDate(a))}</td>
               </tr>
             `).join("")}
           </table>`
@@ -293,29 +322,11 @@ async function openProfile(index) {
       }
 
       <h2>Payroll</h2>
-      ${
-        payroll
-        ? `<p>Fiscal year ${payroll.year}</p>
-          <div class="metrics">
-            <div class="metric">
-              <strong>${money(payroll.regular)}</strong>
-              <span class="small">Regular gross pay</span>
-            </div>
-            <div class="metric">
-              <strong>${money(payroll.overtime)}</strong>
-              <span class="small">Overtime pay</span>
-            </div>
-            <div class="metric">
-              <strong>${money(payroll.other)}</strong>
-              <span class="small">Other compensation</span>
-            </div>
-          </div>
-          <p>${number(payroll.hours)} overtime hours.</p>
-          <p class="small">
-            Matched by name and agency start date.
-          </p>`
-        : "<p>Could not establish a unique payroll match. Payroll information is not displayed rather than guessing.</p>"
-      }
+      <p>
+        Payroll lookup is temporarily disabled while we transition
+        the payroll data source to the new API. No unverified
+        employee matches are displayed.
+      </p>
     `;
 
   } catch (error) {
@@ -332,7 +343,7 @@ $("searchForm").addEventListener("submit", async event => {
   if (!query) return;
 
   $("searchButton").disabled = true;
-  $("status").textContent = "Searching NYC Open Data...";
+  $("status").textContent = "Loading officer directory...";
   $("results").innerHTML = "";
   $("profile").innerHTML = "";
 
@@ -341,19 +352,12 @@ $("searchForm").addEventListener("submit", async event => {
     displayResults(rows);
   } catch (error) {
     $("status").textContent =
-      "Search failed: " + error.message +
-      " Check your connection and try again.";
+      "Search failed: " + error.message;
   } finally {
     $("searchButton").disabled = false;
   }
 });
-
-// Automatically test the requested shield number when ?test=12345 is used.
-const params = new URLSearchParams(location.search);
-if (params.has("test")) {
-  $("query").value = params.get("test");
-  $("searchForm").requestSubmit();
-}
 </script>
+
 </body>
 </html>
