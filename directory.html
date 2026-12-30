@@ -1,0 +1,413 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Officer Directory | Blue Ledger</title>
+
+<style>
+:root{
+ color-scheme:light;
+ --bg:#f5f7fa;
+ --card:#fff;
+ --ink:#142033;
+ --mute:#5a6679;
+ --line:#d5dce6;
+ --blue:#1d4f91;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  color-scheme:dark;
+  --bg:#0e1726;
+  --card:#162236;
+  --ink:#e8eef7;
+  --mute:#9fadc2;
+  --line:#2b3a54;
+  --blue:#8db8f2;
+ }
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--ink);
+ font:16px/1.5 system-ui,sans-serif;
+}
+main{
+ max-width:1050px;
+ margin:auto;
+ padding:24px 18px;
+}
+a{color:var(--blue)}
+.brand{
+ display:inline-block;
+ color:var(--ink);
+ font-weight:800;
+ font-size:1.1rem;
+ text-decoration:none;
+ margin-bottom:15px;
+}
+h1{
+ font-size:1.8rem;
+ margin:10px 0 4px;
+}
+.intro{
+ color:var(--mute);
+ margin:0 0 22px;
+}
+.columns{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:20px;
+}
+.panel{
+ background:var(--card);
+ border:1px solid var(--line);
+ border-radius:7px;
+ overflow:hidden;
+}
+.panel-heading{
+ padding:16px;
+ border-bottom:1px solid var(--line);
+}
+.panel-heading h2{
+ font-size:1.15rem;
+ margin:0;
+}
+.panel-heading small{
+ color:var(--mute);
+}
+.category-list{
+ list-style:none;
+ margin:0;
+ padding:0;
+}
+.category-list li{
+ border-bottom:1px solid var(--line);
+}
+.category-list li:last-child{
+ border-bottom:0;
+}
+.category-list a{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:11px 16px;
+ text-decoration:none;
+ font-weight:600;
+}
+.category-list a:hover{
+ background:var(--bg);
+}
+.arrow{
+ color:var(--mute);
+ font-size:1.1rem;
+}
+.results{
+ margin-top:30px;
+}
+.results-heading{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:8px;
+ border-bottom:2px solid var(--line);
+ padding-bottom:10px;
+ margin-bottom:10px;
+}
+.results-heading h2{
+ margin:0;
+ font-size:1.25rem;
+}
+.results-heading small{
+ color:var(--mute);
+}
+.officer-list{
+ list-style:none;
+ padding:0;
+ margin:0;
+}
+.officer-list li{
+ background:var(--card);
+ border-bottom:1px solid var(--line);
+ padding:12px 14px;
+}
+.officer-list a{
+ font-weight:700;
+ text-decoration:none;
+}
+.officer-list a:hover{
+ text-decoration:underline;
+}
+.officer-list small{
+ display:block;
+ color:var(--mute);
+}
+.back-link{
+ display:inline-block;
+ margin:0 0 12px;
+ font-weight:600;
+}
+.status{
+ color:var(--mute);
+}
+@media(max-width:650px){
+ .columns{grid-template-columns:1fr}
+ main{padding:18px 14px}
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<a class="brand" href="./index.html">Blue Ledger</a>
+
+<h1>Officer Directory</h1>
+<p class="intro">
+Browse NYPD officers by rank or command.
+Select a category to view its officers.
+</p>
+
+<div id="status" class="status">Loading officer directory...</div>
+
+<div class="columns" id="directory" hidden>
+
+ <section class="panel">
+  <div class="panel-heading">
+   <h2>Officers by Rank</h2>
+   <small id="rank-count"></small>
+  </div>
+  <ul class="category-list" id="rank-list"></ul>
+ </section>
+
+ <section class="panel">
+  <div class="panel-heading">
+   <h2>Officers by Command</h2>
+   <small id="command-count"></small>
+  </div>
+  <ul class="category-list" id="command-list"></ul>
+ </section>
+
+</div>
+
+<section class="results" id="results" hidden>
+ <a class="back-link" href="./directory.html">← Back to directory</a>
+
+ <div class="results-heading">
+  <h2 id="results-title"></h2>
+  <small id="results-count"></small>
+ </div>
+
+ <ul class="officer-list" id="officer-list"></ul>
+</section>
+
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function parseCSV(text){
+ const rows=[];
+ let row=[],field='',quoted=false;
+ text=String(text).replace(/^\uFEFF/,'');
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i],next=text[i+1];
+
+  if(quoted){
+   if(c==='"'&&next==='"'){
+    field+='"';
+    i++;
+   }else if(c==='"'){
+    quoted=false;
+   }else{
+    field+=c;
+   }
+  }else{
+   if(c==='"'&&field===''){
+    quoted=true;
+   }else if(c===','){
+    row.push(field);
+    field='';
+   }else if(c==='\n'||c==='\r'){
+    row.push(field);
+    field='';
+    if(row.some(v=>v!==''))rows.push(row);
+    row=[];
+    if(c==='\r'&&next==='\n')i++;
+   }else{
+    field+=c;
+   }
+  }
+ }
+
+ row.push(field);
+ if(row.some(v=>v!==''))rows.push(row);
+ if(!rows.length)return[];
+
+ const headers=rows.shift().map(h=>
+  h.trim().toLowerCase().replace(/\W+/g,'_')
+ );
+
+ return rows.map(values=>{
+  const obj={};
+  headers.forEach((h,i)=>obj[h]=values[i]??'');
+  return obj;
+ });
+}
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>
+ '&#'+c.charCodeAt(0)+';'
+);
+
+function categoryLink(type,value){
+ const url=new URL('./directory.html',location.href);
+ url.searchParams.set('by',type);
+ url.searchParams.set('value',value);
+ return url.pathname+url.search;
+}
+
+function profileURL(officer){
+ if(!officer.taxid)return null;
+ return './index.html#o='+encodeURIComponent(officer.taxid);
+}
+
+function officerName(o){
+ return o.full_name||
+  [o.first_name,o.middle_initial,o.last_name]
+   .filter(Boolean).join(' ')||
+  'Unnamed officer';
+}
+
+function makeCategoryList(officers,field,type,target){
+ const values=[...new Set(
+  officers.map(o=>String(o[field]||'').trim())
+   .filter(Boolean)
+ )].sort((a,b)=>a.localeCompare(b));
+
+ target.replaceChildren();
+
+ values.forEach(value=>{
+  const count=officers.filter(o=>
+   String(o[field]||'').trim()===value
+  ).length;
+
+  const li=document.createElement('li');
+  const a=document.createElement('a');
+  const label=document.createElement('span');
+  const number=document.createElement('span');
+
+  a.href=categoryLink(type,value);
+  label.textContent=value;
+  number.className='arrow';
+  number.textContent=count+'  ›';
+
+  a.append(label,number);
+  li.appendChild(a);
+  target.appendChild(li);
+ });
+
+ return values.length;
+}
+
+function showResults(officers,type,value){
+ const field=type==='rank'?'rank':'command';
+
+ const matches=officers.filter(o=>
+  String(o[field]||'').trim()===value
+ ).sort((a,b)=>
+  officerName(a).localeCompare(officerName(b))
+ );
+
+ $('results').hidden=false;
+ $('results-title').textContent=value;
+ $('results-count').textContent=matches.length+
+  (matches.length===1?' officer':' officers');
+
+ const list=$('officer-list');
+ list.replaceChildren();
+
+ matches.forEach(o=>{
+  const li=document.createElement('li');
+  const name=officerName(o);
+  const url=profileURL(o);
+
+  if(url){
+   const a=document.createElement('a');
+   a.href=url;
+   a.textContent=name;
+   li.appendChild(a);
+  }else{
+   const strong=document.createElement('strong');
+   strong.textContent=name;
+   li.appendChild(strong);
+  }
+
+  const details=document.createElement('small');
+  details.textContent=[
+   o.rank,
+   o.command,
+   o.shield_no?'Shield '+o.shield_no:''
+  ].filter(Boolean).join(' · ');
+
+  li.appendChild(details);
+  list.appendChild(li);
+ });
+
+ if(!matches.length){
+  const li=document.createElement('li');
+  li.textContent='No officers found in this category.';
+  list.appendChild(li);
+ }
+}
+
+async function start(){
+ try{
+  const response=await fetch('./officers.csv');
+
+  if(!response.ok){
+   throw new Error('officers.csv could not be loaded. HTTP '+response.status);
+  }
+
+  const officers=parseCSV(await response.text());
+
+  if(!officers.length){
+   throw new Error('No officer records were found.');
+  }
+
+  const rankTotal=makeCategoryList(
+   officers,'rank','rank',$('rank-list')
+  );
+
+  const commandTotal=makeCategoryList(
+   officers,'command','command',$('command-list')
+  );
+
+  $('rank-count').textContent=rankTotal+' ranks';
+  $('command-count').textContent=commandTotal+' commands';
+
+  $('status').hidden=true;
+  $('directory').hidden=false;
+
+  const params=new URLSearchParams(location.search);
+  const type=params.get('by');
+  const value=params.get('value');
+
+  if((type==='rank'||type==='command')&&value){
+   showResults(officers,type,value);
+  }
+
+ }catch(error){
+  $('status').textContent='Unable to load directory: '+error.message;
+  console.error(error);
+ }
+}
+
+start();
+</script>
+</body>
+</html>
