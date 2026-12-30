@@ -84,7 +84,6 @@ h2{font-size:1.2rem;margin:0}
 }
 .category-list a:hover{background:var(--bg)}
 .arrow{color:var(--mute)}
-.results{margin-top:25px}
 .back-link{
  display:inline-block;
  margin-bottom:12px;
@@ -124,6 +123,25 @@ th{
  font-size:.8rem;
  text-transform:uppercase;
  letter-spacing:.04em;
+}
+th button{
+ display:inline-flex;
+ align-items:center;
+ gap:7px;
+ padding:0;
+ border:0;
+ background:transparent;
+ color:inherit;
+ font:inherit;
+ font-weight:700;
+ letter-spacing:inherit;
+ text-transform:inherit;
+ cursor:pointer;
+}
+th button:hover{color:var(--blue)}
+.sort-indicator{
+ color:var(--blue);
+ font-size:.95rem;
 }
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:var(--bg)}
@@ -183,13 +201,13 @@ td a:hover{text-decoration:underline}
   <table>
    <thead>
     <tr>
-     <th>Officer Name</th>
-     <th>Rank</th>
-     <th>Command</th>
-     <th>Shield Number</th>
-     <th>Appointment Date</th>
-     <th>Arrests</th>
-     <th>Recognitions</th>
+     <th><button type="button" data-sort="name">Officer Name <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="rank">Rank <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="command">Command <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="shield">Shield Number <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="appointment">Appointment Date <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="arrests">Arrests <span class="sort-indicator"></span></button></th>
+     <th><button type="button" data-sort="recognitions">Recognitions <span class="sort-indicator"></span></button></th>
     </tr>
    </thead>
    <tbody id="officer-table"></tbody>
@@ -204,9 +222,14 @@ td a:hover{text-decoration:underline}
 <script>
 const $=id=>document.getElementById(id);
 
-/* Normalize text before comparing category values. */
+/*
+ Normalize text without converting it to a number.
+ This preserves command identifiers such as 001, 001A,
+ 001 DET and other values beginning with zero.
+*/
 function normalize(value){
  return String(value??'')
+  .replace(/\uFEFF/g,'')
   .trim()
   .replace(/\s+/g,' ')
   .toLocaleLowerCase();
@@ -275,7 +298,7 @@ function profileURL(o){
  return './index.html#o='+encodeURIComponent(o.taxid);
 }
 
-/* Build a unique URL for every category. */
+/* Every category receives its own URL. */
 function categoryURL(type,value){
  const url=new URL('./directory.html',location.href);
  url.searchParams.set('by',type);
@@ -283,7 +306,7 @@ function categoryURL(type,value){
  return url.href;
 }
 
-/* Generate the rank and command directory links. */
+/* Create rank and command links. */
 function makeCategories(officers,field,type,target){
  const categories=new Map();
 
@@ -329,37 +352,95 @@ function makeCategories(officers,field,type,target){
  return values.length;
 }
 
-/* Display the officers belonging to the selected category. */
-function showCategory(officers,type,value){
- const field=type==='rank'?'rank':'command';
- const key=normalize(value);
+/* Current table sorting settings. */
+let currentMatches=[];
+let sortColumn='name';
+let sortDirection=1;
 
- const matches=officers.filter(o=>
-  normalize(o[field])===key
- ).sort((a,b)=>
-  officerName(a).localeCompare(officerName(b))
- );
+/* Convert numeric fields safely. */
+function numericValue(value){
+ const cleaned=String(value??'')
+  .replace(/[$,\s]/g,'');
 
- const displayValue=matches.length
-  ?String(matches[0][field]).trim()
-  :value;
+ if(!cleaned)return 0;
 
- $('directory-view').hidden=true;
- $('results-view').hidden=false;
+ const n=Number(cleaned);
+ return Number.isFinite(n)?n:0;
+}
 
- $('results-title').textContent=displayValue;
- $('results-description').textContent=
-  type==='rank'
-   ?'Officers by rank'
-   :'Officers assigned to command';
+/* Convert dates into sortable timestamps. */
+function dateValue(value){
+ const timestamp=Date.parse(String(value??''));
+ return Number.isNaN(timestamp)?null:timestamp;
+}
 
- $('results-count').textContent=
-  matches.length+' '+(matches.length===1?'officer':'officers');
+/* Sort the current officer list. */
+function sortedOfficers(){
+ const collator=new Intl.Collator(undefined,{
+  numeric:true,
+  sensitivity:'base'
+ });
 
+ return [...currentMatches].sort((a,b)=>{
+  let av,bv;
+
+  switch(sortColumn){
+   case 'name':
+    av=officerName(a);
+    bv=officerName(b);
+    break;
+
+   case 'rank':
+    av=a.rank||'';
+    bv=b.rank||'';
+    break;
+
+   case 'command':
+    av=a.command||'';
+    bv=b.command||'';
+    break;
+
+   case 'shield':
+    av=a.shield_no||'';
+    bv=b.shield_no||'';
+    break;
+
+   case 'appointment':
+    av=dateValue(a.appointment_date);
+    bv=dateValue(b.appointment_date);
+    if(av===null)return 1;
+    if(bv===null)return -1;
+    return (av-bv)*sortDirection;
+
+   case 'arrests':
+    av=numericValue(a.arrest_count);
+    bv=numericValue(b.arrest_count);
+    return (av-bv)*sortDirection;
+
+   case 'recognitions':
+    av=numericValue(a.recognition_count);
+    bv=numericValue(b.recognition_count);
+    return (av-bv)*sortDirection;
+
+   default:
+    return 0;
+  }
+
+  const aEmpty=String(av??'').trim()==='';
+  const bEmpty=String(bv??'').trim()==='';
+
+  if(aEmpty!==bEmpty)return aEmpty?1:-1;
+
+  return collator.compare(String(av),String(bv))*sortDirection;
+ });
+}
+
+/* Render the table using the current sort order. */
+function renderTable(){
  const tbody=$('officer-table');
  tbody.replaceChildren();
 
- matches.forEach(o=>{
+ sortedOfficers().forEach(o=>{
   const tr=document.createElement('tr');
 
   const nameCell=document.createElement('td');
@@ -381,22 +462,20 @@ function showCategory(officers,type,value){
    o.command,
    o.shield_no,
    o.appointment_date,
-   Number(String(o.arrest_count??'0').replace(/[$,\s]/g,''))||0,
-   Number(String(o.recognition_count??'0').replace(/[$,\s]/g,''))||0
+   numericValue(o.arrest_count).toLocaleString('en-US'),
+   numericValue(o.recognition_count).toLocaleString('en-US')
   ];
 
   values.forEach(value=>{
    const td=document.createElement('td');
-   td.textContent=value!==''&&value!==null
-    ?Number.isFinite(value)?Number(value).toLocaleString('en-US'):value
-    :'—';
+   td.textContent=value!==''&&value!==null?value:'—';
    tr.appendChild(td);
   });
 
   tbody.appendChild(tr);
  });
 
- if(!matches.length){
+ if(!currentMatches.length){
   const tr=document.createElement('tr');
   const td=document.createElement('td');
   td.colSpan=7;
@@ -404,8 +483,78 @@ function showCategory(officers,type,value){
   tr.appendChild(td);
   tbody.appendChild(tr);
  }
+
+ updateSortIndicators();
 }
 
+/* Update the arrows on sortable headers. */
+function updateSortIndicators(){
+ document.querySelectorAll('[data-sort]').forEach(button=>{
+  const indicator=button.querySelector('.sort-indicator');
+  const active=button.dataset.sort===sortColumn;
+
+  indicator.textContent=active
+   ?(sortDirection===1?'▲':'▼')
+   :'';
+
+  button.setAttribute(
+   'aria-sort',
+   active
+    ?(sortDirection===1?'ascending':'descending')
+    :'none'
+  );
+ });
+}
+
+/* Clicking a header sorts its column. */
+document.querySelectorAll('[data-sort]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  const column=button.dataset.sort;
+
+  if(sortColumn===column){
+   sortDirection*=-1;
+  }else{
+   sortColumn=column;
+   sortDirection=1;
+  }
+
+  renderTable();
+ });
+});
+
+/* Display the selected rank or command page. */
+function showCategory(officers,type,value){
+ const field=type==='rank'?'rank':'command';
+ const key=normalize(value);
+
+ currentMatches=officers.filter(o=>
+  normalize(o[field])===key
+ );
+
+ const displayValue=currentMatches.length
+  ?String(currentMatches[0][field]).trim()
+  :value;
+
+ sortColumn='name';
+ sortDirection=1;
+
+ $('directory-view').hidden=true;
+ $('results-view').hidden=false;
+
+ $('results-title').textContent=displayValue;
+ $('results-description').textContent=
+  type==='rank'
+   ?'Officers by rank'
+   :'Officers assigned to command';
+
+ $('results-count').textContent=
+  currentMatches.length+' '+
+  (currentMatches.length===1?'officer':'officers');
+
+ renderTable();
+}
+
+/* Load the officer CSV and initialize the directory. */
 async function start(){
  try{
   const response=await fetch('./officers.csv');
@@ -443,7 +592,7 @@ async function start(){
   const type=params.get('by');
   const value=params.get('value');
 
-  if((type==='rank'||type==='command')&&value){
+  if((type==='rank'||type==='command')&&value!==null){
    showCategory(officers,type,value);
   }else{
    $('directory-view').hidden=false;
@@ -452,7 +601,8 @@ async function start(){
   $('status').hidden=true;
 
  }catch(error){
-  $('status').textContent='Unable to load directory: '+error.message;
+  $('status').textContent=
+   'Unable to load directory: '+error.message;
   console.error(error);
  }
 }
