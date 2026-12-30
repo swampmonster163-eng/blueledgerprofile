@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -266,7 +265,7 @@ summary{
 <a href="./overtime.html">Overtime Rankings</a>
 </nav>
 
-<main id="content"></main>
+<div id="content"></div>
 
 </main>
 
@@ -342,11 +341,11 @@ const day=s=>{
 };
 
 const num=v=>{
- const raw=String(v??'0');
- const n=Number(raw.replace(/[$,\s]/g,'').replace(/[()]/g,''));
- return Number.isFinite(n)
-  ?(raw.includes('(')&&raw.includes(')')?-n:n)
-  :0;
+ const raw=String(v??'0').trim();
+ const negative=/^\(.*\)$/.test(raw);
+ const n=Number(raw.replace(/[$,\s()]/g,''));
+
+ return Number.isFinite(n)?(negative?-n:n):0;
 };
 
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
@@ -389,20 +388,6 @@ function row(label,value,key){
  return d;
 }
 
-function section(title,subtitle,items,id){
- return`
-  <section class="section" id="${id}">
-   <div class="section-heading">
-    <h2>${title}</h2>
-    <small>${subtitle}</small>
-   </div>
-   ${items}
-  </section>
- `;
-}
-
-// Match payroll records to officer profiles.
-// Only link a name when the name and appointment date match.
 function findOfficer(payroll,officers){
  const matches=officers.filter(o=>
   sql(o.first_name)===sql(payroll.first_name)&&
@@ -422,18 +407,11 @@ function findOfficer(payroll,officers){
  return null;
 }
 
-function officerName(o){
- return[o.first_name,o.middle_initial,o.last_name]
-  .filter(Boolean).join(' ');
-}
-
 function profileLink(o,label){
- if(!o)return`<strong>${esc(label)}</strong>`;
-
+ if(!o||!o.taxid)return`<strong>${esc(label)}</strong>`;
  return`<a href="#o=${encodeURIComponent(o.taxid)}">${esc(label)}</a>`;
 }
 
-// Create a ranking card using the overtime page's visual style.
 function rankingCard(position,title,subtitle,details,link){
  const li=document.createElement('li');
  const heading=document.createElement('div');
@@ -480,7 +458,9 @@ function renderRanking(id,records,makeCard){
 async function dashboard(){
  content.innerHTML=`
   <div class="status" id="dashboard-status">Loading Blue Ledger rankings...</div>
+
   <div class="dashboard-grid">
+
    <section class="section">
     <div class="section-heading">
      <h2>Top 10 Overtime Earners</h2>
@@ -504,6 +484,7 @@ async function dashboard(){
     </div>
     <ol class="ranking-list" id="top-arrests"></ol>
    </section>
+
   </div>
  `;
 
@@ -526,19 +507,33 @@ async function dashboard(){
   const latestYear=Math.max(...years);
   document.getElementById('pay-year').textContent='FY '+latestYear;
 
+  // --------------------------------------------------
   // OVERTIME RANKINGS
+  // --------------------------------------------------
+  // Do NOT group by payroll_number.
+  // Group records by employee name, middle initial,
+  // and agency start date to keep employees separate.
+  // --------------------------------------------------
+
   const currentPayroll=validPayroll.filter(r=>
    num(r.fiscal_year)===latestYear
   );
 
-  const payrollGroups={};
+  const payrollGroups=new Map();
 
   currentPayroll.forEach(r=>{
-   const key=String(r.payroll_number||'').trim()||
-    [sql(r.first_name),sql(r.last_name),day(r.agency_start_date)].join('|');
+   const first=sql(r.first_name);
+   const middle=sql(r.mid_init).replace(/\./g,'');
+   const last=sql(r.last_name);
+   const start=day(r.agency_start_date);
 
-   if(!payrollGroups[key]){
-    payrollGroups[key]={
+   // Skip records without enough identifying information.
+   if(!first||!last||!start)return;
+
+   const key=[first,middle,last,start].join('|');
+
+   if(!payrollGroups.has(key)){
+    payrollGroups.set(key,{
      first_name:r.first_name,
      mid_init:r.mid_init,
      last_name:r.last_name,
@@ -548,24 +543,27 @@ async function dashboard(){
      other:0,
      hours:0,
      title:r.title_description
-    };
+    });
    }
 
-   const g=payrollGroups[key];
+   const g=payrollGroups.get(key);
+
+   // Add the employee's payroll records for this fiscal year.
    g.base+=num(r.regular_gross_paid);
    g.overtime+=num(r.total_ot_paid);
    g.other+=num(r.total_other_pay);
    g.hours+=num(r.ot_hours);
   });
 
-  const overtimeRankings=Object.values(payrollGroups)
+  const overtimeRankings=Array.from(payrollGroups.values())
    .filter(r=>r.overtime>0)
    .sort((a,b)=>b.overtime-a.overtime)
    .slice(0,10);
 
   renderRanking('top-overtime',overtimeRankings,(r,i)=>{
    const officer=findOfficer(r,officers);
-   const name=[r.first_name,r.mid_init,r.last_name].filter(Boolean).join(' ');
+   const name=[r.first_name,r.mid_init,r.last_name]
+    .filter(Boolean).join(' ');
 
    return rankingCard(
     i,
@@ -641,11 +639,11 @@ async function pay(o){
   day(r.agency_start_date)===day(o.appointment_date)
  );
 
- const mi=r=>sql(r.mid_init);
+ const mi=r=>sql(r.mid_init).replace(/\./g,'');
 
  if(new Set(rows.map(mi)).size>1){
   rows=rows.filter(r=>
-   mi(r)===(sql(o.middle_initial).replaceAll('.',''))
+   mi(r)===(sql(o.middle_initial).replace(/\./g,''))
   );
  }
 
@@ -819,6 +817,7 @@ async function show(){
   }
 
  }catch(e){
+  if(mine!==turn)return;
   content.innerHTML=`<p>Couldn’t load records: ${esc(e.message)}. Check that officers.csv is in the repository root.</p>`;
  }
 }
