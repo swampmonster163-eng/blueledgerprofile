@@ -1,807 +1,750 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overtime Directory | Blue Ledger</title>
 
 <style>
 :root{
- color-scheme:light;
- --bg:#f5f7fa;
- --card:#fff;
- --ink:#142033;
- --mute:#5a6679;
- --line:#d5dce6;
- --blue:#1d4f91;
-}
-@media(prefers-color-scheme:dark){
- :root{
-  color-scheme:dark;
-  --bg:#0e1726;
-  --card:#162236;
-  --ink:#e8eef7;
-  --mute:#9fadc2;
-  --line:#2b3a54;
-  --blue:#8db8f2;
- }
+  color-scheme:light;
+  --bg:#f3f5f7;
+  --fg:#14233b;
+  --mut:#566176;
+  --line:#cfd6df;
+  --blue:#1f4e8c;
+  --gold:#d39b22;
+  --card:#fff;
+  --shadow:0 5px 18px rgba(20,35,59,.07);
 }
 *{box-sizing:border-box}
 body{
- margin:0;
- background:var(--bg);
- color:var(--ink);
- font:16px/1.5 system-ui,sans-serif;
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:Arial,Helvetica,sans-serif;
 }
-main{
- max-width:1400px;
- margin:auto;
- padding:24px 18px;
+header{
+  background:#14233b;
+  color:#fff;
+  padding:25px 20px;
+  border-bottom:4px solid var(--gold);
 }
-a{color:var(--blue)}
-.brand{
- display:inline-block;
- color:var(--ink);
- font-weight:800;
- font-size:1.1rem;
- text-decoration:none;
- margin-bottom:15px;
+.header-inner,.container{
+  width:min(1400px,calc(100% - 32px));
+  margin:auto;
 }
-h1{font-size:1.8rem;margin:10px 0 4px}
-h2{font-size:1.2rem;margin:0}
-.intro{color:var(--mute);margin:0 0 22px}
-.columns{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:20px;
+header h1{
+  margin:0;
+  font-size:27px;
+  letter-spacing:.3px;
 }
-.panel{
- background:var(--card);
- border:1px solid var(--line);
- border-radius:7px;
- overflow:hidden;
+header p{
+  margin:7px 0 0;
+  color:#cbd5e1;
+  font-size:14px;
 }
-.panel-heading{
- padding:16px;
- border-bottom:1px solid var(--line);
+nav{
+  background:#fff;
+  border-bottom:1px solid var(--line);
+  padding:12px 16px;
 }
-.panel-heading small{color:var(--mute)}
+nav a{
+  color:var(--blue);
+  font-weight:700;
+  text-decoration:none;
+}
+nav a:hover{text-decoration:underline}
+.container{padding:26px 0 50px}
+h2{margin:0 0 8px;font-size:23px}
+.subtitle{
+  color:var(--mut);
+  margin:0 0 22px;
+  font-size:14px;
+  line-height:1.5;
+}
+.directory-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:20px;
+}
+.panel,.table-panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+.panel h3{
+  margin:0;
+  padding:17px 19px;
+  background:#eaf0f7;
+  border-bottom:1px solid var(--line);
+  font-size:17px;
+}
 .category-list{
- list-style:none;
- margin:0;
- padding:0;
+  padding:10px;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
 }
-.category-list li{border-bottom:1px solid var(--line)}
-.category-list li:last-child{border-bottom:0}
-.category-list a{
- display:flex;
- justify-content:space-between;
- gap:10px;
- padding:11px 16px;
- text-decoration:none;
- font-weight:600;
+.category-link{
+  display:block;
+  padding:11px 12px;
+  border:1px solid #e0e5ec;
+  border-radius:7px;
+  color:var(--blue);
+  text-decoration:none;
+  font-size:14px;
+  font-weight:700;
+  overflow-wrap:anywhere;
+  transition:background .15s,border-color .15s;
 }
-.category-list a:hover{background:var(--bg)}
-.arrow{color:var(--mute)}
+.category-link:hover{
+  background:#edf3fa;
+  border-color:#aabbd1;
+}
+.category-link small{
+  display:block;
+  margin-top:4px;
+  color:var(--mut);
+  font-weight:400;
+}
 .back-link{
- display:inline-block;
- margin-bottom:12px;
- font-weight:600;
+  display:inline-block;
+  margin-bottom:17px;
+  color:var(--blue);
+  font-weight:700;
+  text-decoration:none;
 }
-.results-heading{
- display:flex;
- justify-content:space-between;
- align-items:center;
- flex-wrap:wrap;
- gap:8px;
- border-bottom:2px solid var(--line);
- padding-bottom:10px;
- margin-bottom:10px;
+.back-link:hover{text-decoration:underline}
+.page-heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:15px;
+  flex-wrap:wrap;
+  margin-bottom:18px;
 }
-.results-heading small{color:var(--mute)}
-.table-wrap{
- overflow:auto;
- max-height:75vh;
- background:var(--card);
- border:1px solid var(--line);
- border-radius:6px;
+.page-heading h2{margin-bottom:5px}
+.status{
+  margin:0 0 15px;
+  padding:11px 13px;
+  background:#eaf0f7;
+  border:1px solid #d5dfeb;
+  border-radius:8px;
+  color:#33445c;
+  font-size:13px;
+  line-height:1.5;
 }
+.table-panel{overflow:hidden}
+.table-wrap{overflow-x:auto;width:100%}
 table{
- width:100%;
- border-collapse:collapse;
- font-size:.88rem;
+  width:100%;
+  border-collapse:collapse;
+  white-space:nowrap;
+  font-size:13px;
 }
+thead{background:#eaf0f7}
 th,td{
- text-align:left;
- padding:11px 12px;
- border-bottom:1px solid var(--line);
- white-space:nowrap;
+  padding:12px 13px;
+  text-align:left;
+  border-bottom:1px solid #e3e7ed;
 }
 th{
- position:sticky;
- top:0;
- z-index:2;
- background:var(--bg);
- color:var(--mute);
- font-size:.78rem;
- text-transform:uppercase;
- letter-spacing:.04em;
+  color:#233650;
+  font-size:11px;
+  letter-spacing:.35px;
+  text-transform:uppercase;
+  position:relative;
 }
 th button{
- display:inline-flex;
- align-items:center;
- gap:6px;
- padding:0;
- border:0;
- background:transparent;
- color:inherit;
- font:inherit;
- font-weight:700;
- letter-spacing:inherit;
- text-transform:inherit;
- cursor:pointer;
+  border:0;
+  padding:0;
+  background:none;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  text-transform:inherit;
+  letter-spacing:inherit;
+  cursor:pointer;
 }
 th button:hover{color:var(--blue)}
-.sort-indicator{color:var(--blue)}
+.sort-indicator{margin-left:5px;color:var(--blue)}
+tbody tr:hover{background:#f5f8fc}
 tbody tr:last-child td{border-bottom:0}
-tbody tr:hover{background:var(--bg)}
-td a{font-weight:700;text-decoration:none}
-td a:hover{text-decoration:underline}
-.money{text-align:right;font-variant-numeric:tabular-nums}
-.status{color:var(--mute);margin-top:15px}
-.notice{
- padding:12px 14px;
- margin:12px 0;
- border:1px solid var(--line);
- border-radius:6px;
- background:var(--card);
- color:var(--mute);
- font-size:.9rem;
+.officer-name{
+  color:var(--blue);
+  font-weight:700;
+  text-decoration:none;
 }
-[hidden]{display:none!important}
-@media(max-width:650px){
- .columns{grid-template-columns:1fr}
- main{padding:18px 14px}
+.officer-name:hover{text-decoration:underline}
+.numeric{text-align:right;font-variant-numeric:tabular-nums}
+.empty{
+  padding:25px;
+  color:var(--mut);
+  text-align:center;
+}
+.loading{color:var(--mut);padding:25px}
+.error{
+  padding:15px;
+  color:#8b1e1e;
+  background:#fff0f0;
+  border:1px solid #e7bcbc;
+  border-radius:8px;
+}
+footer{
+  padding:20px;
+  text-align:center;
+  color:var(--mut);
+  font-size:12px;
+}
+@media(max-width:760px){
+  .directory-grid{grid-template-columns:1fr}
+  .category-list{grid-template-columns:1fr}
+  header h1{font-size:23px}
+  .container{width:calc(100% - 22px);padding-top:20px}
 }
 </style>
 </head>
 
 <body>
-<main>
-
-<a class="brand" href="./index.html">Blue Ledger</a>
-
-<div id="directory-view">
- <h1>Overtime Directory</h1>
- <p class="intro">Browse officer payroll information by rank or command.</p>
-
- <div class="columns">
-  <section class="panel">
-   <div class="panel-heading">
-    <h2>Officers by Rank</h2>
-    <small id="rank-count"></small>
-   </div>
-   <ul class="category-list" id="rank-list"></ul>
-  </section>
-
-  <section class="panel">
-   <div class="panel-heading">
-    <h2>Officers by Command</h2>
-    <small id="command-count"></small>
-   </div>
-   <ul class="category-list" id="command-list"></ul>
-  </section>
- </div>
-</div>
-
-<div id="results-view" hidden>
- <a class="back-link" href="./overtime-directory.html">← Back to directory</a>
-
- <div class="results-heading">
-  <div>
-   <h1 id="results-title"></h1>
-   <small id="results-description"></small>
+<header>
+  <div class="header-inner">
+    <h1>BLUE LEDGER</h1>
+    <p>Overtime Directory</p>
   </div>
-  <small id="results-count"></small>
- </div>
+</header>
 
- <div class="notice" id="payroll-notice"></div>
+<nav>
+  <div class="header-inner">
+    <a href="./index.html">← Back to Blue Ledger Homepage</a>
+  </div>
+</nav>
 
- <div class="table-wrap">
-  <table>
-   <thead>
-    <tr id="table-headers"></tr>
-   </thead>
-   <tbody id="officer-table"></tbody>
-  </table>
- </div>
-</div>
-
-<div id="status" class="status">Loading officer and payroll data...</div>
-
+<main class="container">
+  <div id="app">
+    <p class="loading">Loading officer and payroll data...</p>
+  </div>
 </main>
 
-<script>
-const $=id=>document.getElementById(id);
+<footer>Blue Ledger</footer>
 
-let officers=[];
-let payroll=[];
-let currentMatches=[];
-let latestFiscalYear=null;
-let sortColumn='name';
-let sortDirection=1;
+<script>
+"use strict";
+
+const app = document.getElementById("app");
+
+let officers = [];
+let payroll = [];
+let latestFiscalYear = null;
+let currentRows = [];
+let sortColumn = "name";
+let sortDirection = 1;
+
+const PAYROLL_COLUMNS = [
+  {key:"base_salary",label:"BASE SALARY",numeric:true},
+  {key:"regular_hours",label:"REGULAR HOURS",numeric:true},
+  {key:"regular_gross_paid",label:"REGULAR GROSS PAID",numeric:true},
+  {key:"ot_hours",label:"OT HOURS",numeric:true},
+  {key:"total_ot_paid",label:"TOTAL OT PAID",numeric:true},
+  {key:"total_other_pay",label:"TOTAL OTHER PAY",numeric:true}
+];
 
 function normalize(value){
- return String(value??'')
-  .replace(/\uFEFF/g,'')
-  .trim()
-  .replace(/\s+/g,' ')
-  .toLocaleLowerCase();
+  return String(value ?? "")
+    .replace(/\uFEFF/g,"")
+    .trim()
+    .replace(/\s+/g," ")
+    .toLocaleLowerCase();
+}
+
+function keyName(value){
+  return normalize(value)
+    .replace(/[^a-z0-9]/g,"");
+}
+
+function getField(row,names){
+  const keys = Object.keys(row);
+  for(const name of names){
+    const wanted = keyName(name);
+    const found = keys.find(k => keyName(k) === wanted);
+    if(found !== undefined && row[found] !== undefined){
+      return row[found];
+    }
+  }
+  return "";
 }
 
 function parseCSV(text){
- const rows=[];
- let row=[],field='',quoted=false;
+  const rows = [];
+  let row = [];
+  let value = "";
+  let quoted = false;
 
- text=String(text).replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const char = text[i];
+    const next = text[i+1];
 
- for(let i=0;i<text.length;i++){
-  const c=text[i],next=text[i+1];
-
-  if(quoted){
-   if(c==='"'&&next==='"'){
-    field+='"';
-    i++;
-   }else if(c==='"'){
-    quoted=false;
-   }else{
-    field+=c;
-   }
-  }else{
-   if(c==='"'&&field===''){
-    quoted=true;
-   }else if(c===','){
-    row.push(field);
-    field='';
-   }else if(c==='\n'||c==='\r'){
-    row.push(field);
-    field='';
-    if(row.some(v=>v!==''))rows.push(row);
-    row=[];
-    if(c==='\r'&&next==='\n')i++;
-   }else{
-    field+=c;
-   }
+    if(char === '"'){
+      if(quoted && next === '"'){
+        value += '"';
+        i++;
+      }else{
+        quoted = !quoted;
+      }
+    }else if(char === "," && !quoted){
+      row.push(value);
+      value = "";
+    }else if((char === "\n" || char === "\r") && !quoted){
+      if(char === "\r" && next === "\n") i++;
+      row.push(value);
+      if(row.some(cell => String(cell).trim() !== "")){
+        rows.push(row);
+      }
+      row = [];
+      value = "";
+    }else{
+      value += char;
+    }
   }
- }
 
- row.push(field);
- if(row.some(v=>v!==''))rows.push(row);
- if(!rows.length)return[];
+  row.push(value);
+  if(row.some(cell => String(cell).trim() !== "")){
+    rows.push(row);
+  }
 
- const headers=rows.shift().map(h=>
-  h.trim().toLowerCase().replace(/\W+/g,'_')
- );
+  if(!rows.length) return [];
 
- return rows.map(values=>{
-  const obj={};
-  headers.forEach((h,i)=>obj[h]=values[i]??'');
-  return obj;
- });
+  const headers = rows.shift().map(h => String(h).trim().replace(/^\uFEFF/,""));
+
+  return rows.map(cells => {
+    const record = {};
+    headers.forEach((header,index) => {
+      record[header] = cells[index] ?? "";
+    });
+    return record;
+  });
+}
+
+async function loadCSV(file){
+  const response = await fetch("./" + file + ".csv", {cache:"no-store"});
+  if(!response.ok){
+    throw new Error(file + ".csv could not be loaded. Check that it is in the repository root.");
+  }
+  return parseCSV(await response.text());
 }
 
 function officerName(o){
- return o.full_name||
-  [o.first_name,o.middle_initial,o.last_name]
-   .filter(Boolean).join(' ')||
-  'Unnamed officer';
+  const first = getField(o,["first_name","first name","firstname"]);
+  const middle = getField(o,["middle_initial","middle initial","mid_init","middle"]);
+  const last = getField(o,["last_name","last name","lastname"]);
+  const full = getField(o,["name","officer_name","full_name"]);
+
+  if(full) return String(full).trim();
+
+  return [first,middle,last].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
 }
 
-function profileURL(o){
- const id=o.taxid||o.tax_id;
- if(!id)return null;
- return './index.html#o='+encodeURIComponent(id);
+function firstName(o){
+  return normalize(getField(o,["first_name","first name","firstname"]));
+}
+
+function lastName(o){
+  return normalize(getField(o,["last_name","last name","lastname"]));
+}
+
+function middleInitial(o){
+  return normalize(getField(o,["middle_initial","middle initial","mid_init","middle"]));
+}
+
+function officerDate(o){
+  return normalize(getField(o,[
+    "appointment_date","appointment date","agency_start_date","agency start date"
+  ]));
+}
+
+function officerRank(o){
+  return getField(o,["rank","title","rank_description","rank description"]);
+}
+
+function officerCommand(o){
+  return getField(o,["command","command_name","command name","assigned_command"]);
+}
+
+function officerTaxId(o){
+  return getField(o,["taxid","tax_id","tax id"]);
+}
+
+function fiscalYearValue(p){
+  const value = Number(getField(p,["fiscal_year","fiscal year"]));
+  return Number.isFinite(value) ? value : null;
+}
+
+function payrollIsPoliceDepartment(p){
+  const agency = normalize(getField(p,["agency_name","agency name"]));
+  return agency.includes("police department");
+}
+
+function numericValue(value){
+  const cleaned = String(value ?? "").replace(/[$,%\s,]/g,"");
+  const result = Number(cleaned);
+  return Number.isFinite(result) ? result : 0;
+}
+
+function formatMoney(value){
+  if(value === "" || value === null || value === undefined) return "—";
+  const n = numericValue(value);
+  return n.toLocaleString("en-US",{
+    style:"currency",
+    currency:"USD",
+    maximumFractionDigits:2
+  });
+}
+
+function formatNumber(value){
+  if(value === "" || value === null || value === undefined) return "—";
+  return numericValue(value).toLocaleString("en-US",{
+    maximumFractionDigits:2
+  });
+}
+
+function getPayrollValue(p,key){
+  const aliases = {
+    base_salary:["base_salary","base salary"],
+    regular_hours:["regular_hours","regular hours"],
+    regular_gross_paid:["regular_gross_paid","regular gross paid"],
+    ot_hours:["ot_hours","ot hours"],
+    total_ot_paid:["total_ot_paid","total ot paid"],
+    total_other_pay:["total_other_pay","total other pay"]
+  };
+  return getField(p,aliases[key] || [key]);
+}
+
+function matchPayroll(officer){
+  const candidates = payroll.filter(p => {
+    const pFirst = normalize(getField(p,["first_name","first name"]));
+    const pLast = normalize(getField(p,["last_name","last name"]));
+    return pFirst === firstName(officer) && pLast === lastName(officer);
+  });
+
+  if(!candidates.length) return null;
+
+  const officerMiddle = middleInitial(officer);
+  let matches = candidates;
+
+  if(officerMiddle){
+    const middleMatches = matches.filter(p =>
+      normalize(getField(p,["mid_init","mid init","middle_initial","middle initial"])) === officerMiddle
+    );
+    if(middleMatches.length) matches = middleMatches;
+  }
+
+  const date = officerDate(officer);
+  if(date){
+    const dateMatches = matches.filter(p =>
+      normalize(getField(p,["agency_start_date","agency start date"])) === date
+    );
+    if(dateMatches.length === 1) return dateMatches[0];
+    if(dateMatches.length > 1) return null;
+  }
+
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function categoryURL(type,value){
- const url=new URL('./overtime-directory.html',location.href);
- url.searchParams.set('by',type);
- url.searchParams.set('value',value);
- return url.href;
+  const url = new URL("./overtime-directory.html",location.href);
+  url.searchParams.set("by",type);
+  url.searchParams.set("value",value);
+  return url.href;
 }
 
-function numberValue(value){
- const s=String(value??'').trim();
- if(!s)return 0;
-
- const negative=/^\(.*\)$/.test(s);
- const n=Number(s.replace(/[$,()\s]/g,''));
-
- if(!Number.isFinite(n))return 0;
- return negative?-n:n;
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g,char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
 }
 
-function money(value){
- return '$'+numberValue(value).toLocaleString('en-US',{
-  minimumFractionDigits:2,
-  maximumFractionDigits:2
- });
-}
-
-function hours(value){
- return numberValue(value).toLocaleString('en-US',{
-  minimumFractionDigits:0,
-  maximumFractionDigits:2
- });
-}
-
-function dateKey(value){
- const s=String(value??'').trim();
- if(!s)return '';
-
- const parsed=Date.parse(s);
- return Number.isNaN(parsed)?normalize(s):String(parsed);
-}
-
-/*
- Build officer name information.
- Payroll matching uses first name, last name,
- middle initial when available, and appointment date
- when available to distinguish officers with identical names.
-*/
-function officerParts(o){
- let first=normalize(o.first_name);
- let last=normalize(o.last_name);
- let middle=normalize(o.middle_initial||o.middle_init);
-
- if(!first||!last){
-  const full=String(o.full_name||'').trim();
-
-  if(full.includes(',')){
-   const parts=full.split(',');
-   last=last||normalize(parts[0]);
-   const given=(parts[1]||'').trim().split(/\s+/).filter(Boolean);
-   first=first||normalize(given[0]||'');
-   middle=middle||normalize(given[1]||'');
-  }else{
-   const parts=full.split(/\s+/).filter(Boolean);
-   if(parts.length>=2){
-    first=first||normalize(parts[0]);
-    last=last||normalize(parts[parts.length-1]);
-    middle=middle||normalize(parts.length>2?parts[1]:'');
-   }
-  }
- }
-
- return {first,last,middle};
-}
-
-function payrollParts(p){
- return {
-  first:normalize(p.first_name),
-  last:normalize(p.last_name),
-  middle:normalize(p.mid_init),
-  start:dateKey(p.agency_start_date)
- };
-}
-
-function sameName(a,b){
- if(!a.first||!a.last||!b.first||!b.last)return false;
- if(a.first!==b.first||a.last!==b.last)return false;
-
- if(a.middle&&b.middle&&a.middle!==b.middle)return false;
-
- return true;
-}
-
-/*
- Payroll Number is an agency/payroll entity identifier,
- not an individual employee identifier. Do not use it
- to group or match employees.
-*/
-function findPayroll(officer){
- const op=officerParts(officer);
-
- if(!op.first||!op.last)return null;
-
- const candidates=payroll.filter(p=>
-  sameName(op,payrollParts(p))
- );
-
- if(!candidates.length)return null;
-
- const officerDate=dateKey(
-  officer.appointment_date||officer.appointmentdate
- );
-
- if(officerDate){
-  const dateMatches=candidates.filter(p=>
-   dateKey(p.agency_start_date)===officerDate
+function distinctValues(list,getter){
+  const values = new Map();
+  list.forEach(item => {
+    const value = String(getter(item) ?? "").trim();
+    if(!value) return;
+    const normalized = normalize(value);
+    if(!values.has(normalized)) values.set(normalized,value);
+  });
+  return [...values.values()].sort((a,b) =>
+    a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"})
   );
-
-  if(dateMatches.length===1)return dateMatches[0];
-  if(dateMatches.length>1)return null;
- }
-
- if(candidates.length===1)return candidates[0];
-
- return null;
 }
 
-/* Generate rank and command lists. */
-function makeCategories(data,field,type,target){
- const categories=new Map();
+function renderCategoryLinks(type,values){
+  return values.map(value => {
+    const count = officers.filter(o =>
+      normalize(type === "rank" ? officerRank(o) : officerCommand(o)) === normalize(value)
+    ).length;
 
- data.forEach(o=>{
-  const display=String(o[field]||'').trim();
-  const key=normalize(display);
+    return `
+      <a class="category-link" href="${escapeHTML(categoryURL(type,value))}">
+        ${escapeHTML(value)}
+        <small>${count.toLocaleString("en-US")} officers</small>
+      </a>
+    `;
+  }).join("");
+}
 
-  if(!key)return;
+function renderDirectory(){
+  const ranks = distinctValues(officers,officerRank);
+  const commands = distinctValues(officers,officerCommand);
 
-  if(!categories.has(key)){
-   categories.set(key,{value:display,count:0});
+  app.innerHTML = `
+    <h2>Overtime Directory</h2>
+    <p class="subtitle">
+      Browse officers by rank or command. Select a category to view its officers
+      and their latest available fiscal-year payroll information.
+    </p>
+
+    <div class="directory-grid">
+      <section class="panel">
+        <h3>Officers by Rank</h3>
+        <div class="category-list">
+          ${renderCategoryLinks("rank",ranks)}
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>Officers by Command</h3>
+        <div class="category-list">
+          ${renderCategoryLinks("command",commands)}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function sortValue(row,key){
+  if(key === "name") return normalize(row.name);
+  if(key === "rank") return normalize(row.rank);
+  if(key === "command") return normalize(row.command);
+  if(key === "shield") return normalize(row.shield);
+  if(key === "appointment") return normalize(row.appointment);
+
+  const value = row.pay ? getPayrollValue(row.pay,key) : "";
+  return numericValue(value);
+}
+
+function sortRows(){
+  currentRows.sort((a,b) => {
+    const column = PAYROLL_COLUMNS.find(c => c.key === sortColumn);
+    let result;
+
+    if(column && column.numeric){
+      result = sortValue(a,sortColumn) - sortValue(b,sortColumn);
+    }else{
+      result = String(sortValue(a,sortColumn)).localeCompare(
+        String(sortValue(b,sortColumn)),
+        undefined,
+        {numeric:true,sensitivity:"base"}
+      );
+    }
+
+    return result * sortDirection;
+  });
+}
+
+function renderCell(row,key){
+  if(key === "name"){
+    const taxid = officerTaxId(row.officer);
+    const href = taxid
+      ? "./index.html#o=" + encodeURIComponent(taxid)
+      : "#";
+
+    return `<a class="officer-name" href="${escapeHTML(href)}">${escapeHTML(row.name || "Unknown")}</a>`;
   }
 
-  categories.get(key).count++;
- });
+  if(key === "rank") return escapeHTML(row.rank || "—");
+  if(key === "command") return escapeHTML(row.command || "—");
+  if(key === "shield") return escapeHTML(row.shield || "—");
+  if(key === "appointment") return escapeHTML(row.appointment || "—");
 
- const values=[...categories.values()]
-  .sort((a,b)=>a.value.localeCompare(b.value));
+  if(!row.pay) return "—";
 
- target.replaceChildren();
+  const value = getPayrollValue(row.pay,key);
+  if(value === "") return "—";
 
- values.forEach(category=>{
-  const li=document.createElement('li');
-  const a=document.createElement('a');
-  const label=document.createElement('span');
-  const total=document.createElement('span');
+  if(key === "base_salary" || key === "regular_gross_paid" ||
+     key === "total_ot_paid" || key === "total_other_pay"){
+    return formatMoney(value);
+  }
 
-  a.href=categoryURL(type,category.value);
-  label.textContent=category.value;
-  total.className='arrow';
-  total.textContent=category.count+' ›';
-
-  a.append(label,total);
-  li.appendChild(a);
-  target.appendChild(li);
- });
-
- return values.length;
+  return formatNumber(value);
 }
 
-/* Payroll columns displayed on each category page. */
-const columns=[
- {key:'name',label:'Officer Name',type:'text'},
- {key:'rank',label:'Rank',type:'text'},
- {key:'command',label:'Command',type:'text'},
- {key:'shield',label:'Shield Number',type:'text'},
- {key:'appointment',label:'Appointment Date',type:'date'},
- {key:'title',label:'Payroll Title',type:'text'},
- {key:'borough',label:'Work Location Borough',type:'text'},
- {key:'leave',label:'Leave Status',type:'text'},
- {key:'pay_basis',label:'Pay Basis',type:'text'},
- {key:'base',label:'Base Salary',type:'number'},
- {key:'regular_hours',label:'Regular Hours',type:'number'},
- {key:'regular_gross',label:'Regular Gross Paid',type:'number'},
- {key:'ot_hours',label:'OT Hours',type:'number'},
- {key:'ot_paid',label:'Total OT Paid',type:'number'},
- {key:'other_pay',label:'Total Other Pay',type:'number'}
+const TABLE_COLUMNS = [
+  {key:"name",label:"OFFICER"},
+  {key:"rank",label:"RANK"},
+  {key:"command",label:"COMMAND"},
+  {key:"shield",label:"SHIELD NUMBER"},
+  {key:"appointment",label:"APPOINTMENT DATE"},
+  ...PAYROLL_COLUMNS
 ];
 
-function payrollValue(o,key){
- const p=o.payroll||{};
-
- switch(key){
-  case 'name':return officerName(o);
-  case 'rank':return o.rank||'';
-  case 'command':return o.command||'';
-  case 'shield':return o.shield_no||'';
-  case 'appointment':return o.appointment_date||'';
-  case 'title':return p.title_description||'';
-  case 'borough':return p.work_location_borough||'';
-  case 'leave':return p.leave_status_as_of_june_30||'';
-  case 'pay_basis':return p.pay_basis||'';
-  case 'base':return p.base_salary||'';
-  case 'regular_hours':return p.regular_hours||'';
-  case 'regular_gross':return p.regular_gross_paid||'';
-  case 'ot_hours':return p.ot_hours||'';
-  case 'ot_paid':return p.total_ot_paid||'';
-  case 'other_pay':return p.total_other_pay||'';
-  default:return '';
- }
-}
-
-function displayValue(o,key){
- const value=payrollValue(o,key);
-
- if(value===''||value===null||value===undefined)return '—';
-
- if(['base','regular_gross','ot_paid','other_pay'].includes(key)){
-  return money(value);
- }
-
- if(['regular_hours','ot_hours'].includes(key)){
-  return hours(value);
- }
-
- return String(value);
-}
-
-/* Create clickable table headers. */
-function createHeaders(){
- const tr=$('table-headers');
- tr.replaceChildren();
-
- columns.forEach(column=>{
-  const th=document.createElement('th');
-  const button=document.createElement('button');
-  const indicator=document.createElement('span');
-
-  button.type='button';
-  button.dataset.sort=column.key;
-  button.textContent=column.label;
-
-  indicator.className='sort-indicator';
-  button.appendChild(indicator);
-
-  button.addEventListener('click',()=>{
-   if(sortColumn===column.key){
-    sortDirection*=-1;
-   }else{
-    sortColumn=column.key;
-    sortDirection=1;
-   }
-
-   renderTable();
-  });
-
-  th.appendChild(button);
-  tr.appendChild(th);
- });
-}
-
-/* Sort payroll and officer information. */
-function sortedOfficers(){
- const column=columns.find(c=>c.key===sortColumn);
- if(!column)return [...currentMatches];
-
- return [...currentMatches].sort((a,b)=>{
-  const av=payrollValue(a,sortColumn);
-  const bv=payrollValue(b,sortColumn);
-
-  const aEmpty=String(av??'').trim()==='';
-  const bEmpty=String(bv??'').trim()==='';
-
-  if(aEmpty!==bEmpty)return aEmpty?1:-1;
-  if(aEmpty&&bEmpty)return 0;
-
-  let result=0;
-
-  if(column.type==='number'){
-   result=numberValue(av)-numberValue(bv);
-  }else if(column.type==='date'){
-   const ad=Date.parse(av);
-   const bd=Date.parse(bv);
-
-   if(Number.isNaN(ad))return 1;
-   if(Number.isNaN(bd))return -1;
-
-   result=ad-bd;
-  }else{
-   result=new Intl.Collator(undefined,{
-    numeric:true,
-    sensitivity:'base'
-   }).compare(String(av),String(bv));
-  }
-
-  return result*sortDirection;
- });
-}
-
-function updateSortIndicators(){
- document.querySelectorAll('[data-sort]').forEach(button=>{
-  const active=button.dataset.sort===sortColumn;
-  const indicator=button.querySelector('.sort-indicator');
-
-  indicator.textContent=active
-   ?(sortDirection===1?'▲':'▼')
-   :'';
-
-  button.setAttribute(
-   'aria-sort',
-   active
-    ?(sortDirection===1?'ascending':'descending')
-    :'none'
-  );
- });
-}
-
-/* Draw the officer and payroll table. */
 function renderTable(){
- const tbody=$('officer-table');
- tbody.replaceChildren();
+  sortRows();
 
- sortedOfficers().forEach(o=>{
-  const tr=document.createElement('tr');
+  const matched = currentRows.filter(row => row.pay).length;
+  const unmatched = currentRows.length - matched;
 
-  columns.forEach(column=>{
-   const td=document.createElement('td');
-   const value=displayValue(o,column.key);
+  const headings = TABLE_COLUMNS.map(column => `
+    <th>
+      <button type="button" data-sort="${column.key}" aria-sort="none">
+        ${column.label}<span class="sort-indicator"></span>
+      </button>
+    </th>
+  `).join("");
 
-   if(column.key==='name'){
-    const url=profileURL(o);
+  const body = currentRows.map(row => `
+    <tr>
+      ${TABLE_COLUMNS.map(column => `
+        <td class="${column.numeric ? "numeric" : ""}">
+          ${renderCell(row,column.key)}
+        </td>
+      `).join("")}
+    </tr>
+  `).join("");
 
-    if(url){
-     const a=document.createElement('a');
-     a.href=url;
-     a.textContent=value;
-     td.appendChild(a);
-    }else{
-     td.textContent=value;
+  app.querySelector("#table-status").textContent =
+    `Fiscal Year: ${latestFiscalYear ?? "Unavailable"} · ` +
+    `${currentRows.length.toLocaleString("en-US")} officers · ` +
+    `${matched.toLocaleString("en-US")} matched to payroll · ` +
+    `${unmatched.toLocaleString("en-US")} without an unambiguous payroll match.`;
+
+  app.querySelector("#table-container").innerHTML = currentRows.length
+    ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr>${headings}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    `
+    : `<div class="empty">No officers found in this category.</div>`;
+
+  app.querySelectorAll("[data-sort]").forEach(button => {
+    button.addEventListener("click",() => {
+      const key = button.dataset.sort;
+      if(sortColumn === key){
+        sortDirection *= -1;
+      }else{
+        sortColumn = key;
+        sortDirection = 1;
+      }
+      renderTable();
+    });
+
+    if(button.dataset.sort === sortColumn){
+      button.querySelector(".sort-indicator").textContent =
+        sortDirection === 1 ? "▲" : "▼";
+      button.setAttribute("aria-sort",
+        sortDirection === 1 ? "ascending" : "descending");
     }
-   }else{
-    td.textContent=value;
-   }
-
-   if(['base','regular_gross','ot_paid','other_pay'].includes(column.key)){
-    td.className='money';
-   }
-
-   tr.appendChild(td);
   });
-
-  tbody.appendChild(tr);
- });
-
- if(!currentMatches.length){
-  const tr=document.createElement('tr');
-  const td=document.createElement('td');
-  td.colSpan=columns.length;
-  td.textContent='No officers found in this category.';
-  tr.appendChild(td);
-  tbody.appendChild(tr);
- }
-
- updateSortIndicators();
 }
 
-/* Show a rank or command page. */
-function showCategory(type,value){
- const field=type==='rank'?'rank':'command';
- const key=normalize(value);
+function renderCategoryPage(type,value){
+  const isRank = type === "rank";
+  const title = isRank ? "Rank" : "Command";
 
- currentMatches=officers
-  .filter(o=>normalize(o[field])===key)
-  .map(o=>({
-   ...o,
-   payroll:findPayroll(o)
+  const selected = officers.filter(o =>
+    normalize(isRank ? officerRank(o) : officerCommand(o)) === normalize(value)
+  );
+
+  currentRows = selected.map(officer => ({
+    officer,
+    name:officerName(officer),
+    rank:officerRank(officer),
+    command:officerCommand(officer),
+    shield:getField(officer,["shield_no","shield number","shield","shield_number"]),
+    appointment:getField(officer,["appointment_date","appointment date"]),
+    pay:matchPayroll(officer)
   }));
 
- const displayValue=currentMatches.length
-  ?String(currentMatches[0][field]).trim()
-  :value;
+  sortColumn = "name";
+  sortDirection = 1;
 
- sortColumn='name';
- sortDirection=1;
+  app.innerHTML = `
+    <a class="back-link" href="./overtime-directory.html">← Back to Overtime Directory</a>
 
- $('directory-view').hidden=true;
- $('results-view').hidden=false;
+    <div class="page-heading">
+      <div>
+        <h2>${escapeHTML(value)}</h2>
+        <p class="subtitle">${title} directory · ${currentRows.length.toLocaleString("en-US")} officers</p>
+      </div>
+    </div>
 
- $('results-title').textContent=displayValue;
- $('results-description').textContent=
-  type==='rank'
-   ?'Officers by rank'
-   :'Officers assigned to command';
+    <div class="status" id="table-status"></div>
+    <section class="table-panel" id="table-container"></section>
+  `;
 
- const matched=currentMatches.filter(o=>o.payroll).length;
- const unmatched=currentMatches.length-matched;
-
- $('results-count').textContent=
-  currentMatches.length+' officers';
-
- $('payroll-notice').textContent=
-  'Payroll fiscal year: '+latestFiscalYear+
-  ' | '+matched+' officers matched to payroll'+
-  (unmatched?' | '+unmatched+' officers without a confirmed payroll match':'');
-
- renderTable();
+  renderTable();
 }
 
-/* Load both CSV files. */
-async function start(){
- try{
-  const [officerResponse,payrollResponse]=await Promise.all([
-   fetch('./officers.csv'),
-   fetch('./payroll.csv')
-  ]);
+async function initialize(){
+  try{
+    const results = await Promise.all([
+      loadCSV("officers"),
+      loadCSV("payroll")
+    ]);
 
-  if(!officerResponse.ok){
-   throw new Error('officers.csv could not be loaded. HTTP '+officerResponse.status);
+    officers = results[0];
+    const allPayroll = results[1];
+
+    if(!officers.length) throw new Error("officers.csv contains no officer records.");
+    if(!allPayroll.length) throw new Error("payroll.csv contains no payroll records.");
+
+    const policePayroll = allPayroll.filter(payrollIsPoliceDepartment);
+    const years = policePayroll
+      .map(fiscalYearValue)
+      .filter(year => year !== null);
+
+    if(!years.length){
+      throw new Error("No fiscal-year records for the Police Department were found in payroll.csv.");
+    }
+
+    latestFiscalYear = Math.max(...years);
+
+    payroll = policePayroll.filter(p => fiscalYearValue(p) === latestFiscalYear);
+
+    const params = new URLSearchParams(location.search);
+    const type = normalize(params.get("by"));
+    const value = params.get("value") || "";
+
+    if((type === "rank" || type === "command") && value){
+      renderCategoryPage(type,value);
+    }else{
+      renderDirectory();
+    }
+
+  }catch(error){
+    console.error(error);
+    app.innerHTML = `
+      <div class="error">
+        <strong>Unable to load the Overtime Directory.</strong><br>
+        ${escapeHTML(error.message)}
+        <br><br>
+        Make sure <strong>officers.csv</strong> and <strong>payroll.csv</strong>
+        are both in the root of your GitHub repository.
+      </div>
+    `;
   }
-
-  if(!payrollResponse.ok){
-   throw new Error('payroll.csv could not be loaded. HTTP '+payrollResponse.status);
-  }
-
-  const [officerText,payrollText]=await Promise.all([
-   officerResponse.text(),
-   payrollResponse.text()
-  ]);
-
-  officers=parseCSV(officerText);
-  const allPayroll=parseCSV(payrollText);
-
-  if(!officers.length){
-   throw new Error('No officer records were found.');
-  }
-
-  if(!allPayroll.length){
-   throw new Error('No payroll records were found.');
-  }
-
-  if(!('rank' in officers[0])||!('command' in officers[0])){
-   throw new Error('The officer CSV must contain Rank and Command columns.');
-  }
-
-  /*
-   Restrict payroll to NYPD records.
-   Determine the latest fiscal year from those records.
-  */
-  const policePayroll=allPayroll.filter(p=>
-   normalize(p.agency_name).includes('police department')
-  );
-
-  if(!policePayroll.length){
-   throw new Error('No POLICE DEPARTMENT payroll records were found.');
-  }
-
-  const years=policePayroll
-   .map(p=>Number(p.fiscal_year))
-   .filter(y=>Number.isFinite(y)&&y>0);
-
-  if(!years.length){
-   throw new Error('No valid fiscal years were found in payroll.csv.');
-  }
-
-  latestFiscalYear=Math.max(...years);
-
-  payroll=policePayroll.filter(p=>
-   Number(p.fiscal_year)===latestFiscalYear
-  );
-
-  const rankTotal=makeCategories(
-   officers,'rank','rank',$('rank-list')
-  );
-
-  const commandTotal=makeCategories(
-   officers,'command','command',$('command-list')
-  );
-
-  $('rank-count').textContent=rankTotal+' ranks';
-  $('command-count').textContent=commandTotal+' commands';
-
-  createHeaders();
-
-  const params=new URLSearchParams(location.search);
-  const type=params.get('by');
-  const value=params.get('value');
-
-  if((type==='rank'||type==='command')&&value!==null){
-   showCategory(type,value);
-  }else{
-   $('directory-view').hidden=false;
-  }
-
-  $('status').hidden=true;
-
- }catch(error){
-  $('status').textContent='Unable to load directory: '+error.message;
-  console.error(error);
- }
 }
 
-start();
+initialize();
 </script>
 </body>
 </html>
