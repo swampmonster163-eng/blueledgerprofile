@@ -1,5 +1,6 @@
 
 
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -34,18 +35,16 @@ nav a:hover{opacity:.85}
 
 <a href="#"><strong>Blue Ledger</strong></a>
 
-<nav>
-<a href="./overtime.html">Overtime Rankings</a>
-</nav>
-
 <form>
 <input id="q" placeholder="Name or shield number" aria-label="Name or shield number">
 <button>Search</button>
 </form>
 
-<main></main>
+<nav>
+<a href="./overtime.html">Overtime Rankings</a>
+</nav>
 
-<p>Sources: NYPD Officer Profile spreadsheets and NYC Open Data CSV files. Records may be incomplete. An allegation is not a finding of wrongdoing.</p>
+<main></main>
 
 <script>
 const main=document.querySelector('main');
@@ -167,7 +166,7 @@ async function show(){
  const[kind,v='']=location.hash.slice(1).split('=');
 
  if(!v){
-  main.innerHTML='<h1>Look up an NYPD officer</h1>';
+  main.innerHTML='';
   return;
  }
 
