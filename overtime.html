@@ -53,22 +53,17 @@ let payrollData;
 
 const $ = id => document.getElementById(id);
 
-// Properly converts CSV currency and numeric values.
 function parseNumber(value) {
   if (value === null || value === undefined || value === "") return 0;
 
   let cleaned = String(value).trim();
-
   const negative = /^\(.*\)$/.test(cleaned);
 
-  cleaned = cleaned
-    .replace(/[$,\s]/g, "")
-    .replace(/[()]/g, "");
+  cleaned = cleaned.replace(/[$,\s]/g, "").replace(/[()]/g, "");
 
   const result = Number(cleaned);
 
   if (!Number.isFinite(result)) return 0;
-
   return negative ? -result : result;
 }
 
@@ -98,14 +93,7 @@ function row(label, value, key) {
   return d;
 }
 
-function extractRows(data) {
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data.data)) return data.data;
-  if (Array.isArray(data.results)) return data.results;
-  return [];
-}
-
-// Load payroll.csv instead of querying NYC Open Data.
+// Load and explicitly map the actual CSV column names.
 async function query() {
   if (payrollData) return payrollData;
 
@@ -128,19 +116,32 @@ async function query() {
   const parsed = Papa.parse(csv, {
     header: true,
     skipEmptyLines: true,
-    transformHeader: h =>
-      h.trim().toLowerCase().replace(/\W+/g, "_")
+    transformHeader: h => h.replace(/^\uFEFF/, "").trim()
   });
 
   if (parsed.errors.length && !parsed.data.length) {
     throw new Error("Could not parse payroll.csv.");
   }
 
-  payrollData = parsed.data;
+  payrollData = parsed.data.map(p => ({
+    fiscal_year: p["Fiscal Year"],
+    agency_name: p["Agency Name"],
+    first_name: p["First Name"],
+    mid_init: p["Mid Init"],
+    last_name: p["Last Name"],
+    title_description: p["Title Description"],
+    base_salary: p["Base Salary"],
+    regular_hours: p["Regular Hours"],
+    regular_gross_paid: p["Regular Gross Paid"],
+    ot_hours: p["OT Hours"],
+    total_ot_paid: p["Total OT Paid"],
+    total_other_pay: p["Total Other Pay"]
+  }));
+
   return payrollData;
 }
 
-// Determine the latest fiscal year in the CSV.
+// Determine the latest fiscal year.
 async function getLatestYear() {
   if (year) return year;
 
@@ -151,14 +152,14 @@ async function getLatestYear() {
     .filter(y => y > 0);
 
   if (!years.length) {
-    throw new Error("Could not determine the latest payroll fiscal year. Check the CSV fiscal_year column.");
+    throw new Error("Could not determine the latest payroll fiscal year.");
   }
 
   year = Math.max(...years);
   return year;
 }
 
-// Filter and rank the CSV records locally.
+// Filter and rank the payroll records locally.
 async function getRankings(view) {
   if (cache[view]) return cache[view];
 
@@ -168,8 +169,7 @@ async function getRankings(view) {
 
   cache[view] = rows
     .filter(p =>
-      !p.agency_name ||
-      p.agency_name.trim().toUpperCase() === "POLICE DEPARTMENT"
+      String(p.agency_name || "").trim().toUpperCase() === "POLICE DEPARTMENT"
     )
     .filter(p => parseNumber(p.fiscal_year) === latest)
     .filter(p => parseNumber(p[field]) > 0)
