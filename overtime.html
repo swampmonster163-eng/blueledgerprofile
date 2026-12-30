@@ -1,5 +1,6 @@
 
 
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,17 +30,23 @@ dd{margin:0}
 @media (max-width:480px){dl{grid-template-columns:1fr}}
 </style>
 </head>
+
 <body>
 <main>
 <a href="./index.html">Blue Ledger home</a>
+
 <h1 id="title"></h1>
+
 <nav>
 <a href="#pay" id="nav-pay">Top Overtime Earners</a>
 <a href="#hours" id="nav-hours">Top Overtime Hours</a>
 </nav>
+
 <p id="status" role="status"></p>
+
 <ol id="list"></ol>
-<p>Source: NYC Open Data, Citywide Payroll. Includes all Police Department employees, uniformed and civilian. Base is regular gross pay for the fiscal year, not the listed salary rate.</p>
+
+<p>Source: Blue Ledger Payroll Database.</p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
@@ -53,13 +60,16 @@ let payrollData;
 
 const $ = id => document.getElementById(id);
 
+// Convert payroll values into usable numbers.
 function parseNumber(value) {
   if (value === null || value === undefined || value === "") return 0;
 
   let cleaned = String(value).trim();
   const negative = /^\(.*\)$/.test(cleaned);
 
-  cleaned = cleaned.replace(/[$,\s]/g, "").replace(/[()]/g, "");
+  cleaned = cleaned
+    .replace(/[$,\s]/g, "")
+    .replace(/[()]/g, "");
 
   const result = Number(cleaned);
 
@@ -93,7 +103,7 @@ function row(label, value, key) {
   return d;
 }
 
-// Load and explicitly map the actual CSV column names.
+// Read payroll.csv as the sole payroll data source.
 async function query() {
   if (payrollData) return payrollData;
 
@@ -101,28 +111,34 @@ async function query() {
 
   if (!response.ok) {
     throw new Error(
-      "Payroll file could not be loaded. HTTP " +
+      "Unable to load payroll.csv. HTTP " +
       response.status +
-      ". Make sure payroll.csv is in the same directory as overtime.html."
+      ". Check that the file is in the same directory as overtime.html."
     );
   }
 
   const csv = await response.text();
 
+  if (!csv.trim()) {
+    throw new Error("payroll.csv is empty.");
+  }
+
   if (typeof Papa === "undefined") {
-    throw new Error("CSV parser failed to load.");
+    throw new Error("CSV reader could not be loaded.");
   }
 
   const parsed = Papa.parse(csv, {
     header: true,
     skipEmptyLines: true,
-    transformHeader: h => h.replace(/^\uFEFF/, "").trim()
+    transformHeader: h =>
+      h.replace(/^\uFEFF/, "").trim()
   });
 
-  if (parsed.errors.length && !parsed.data.length) {
-    throw new Error("Could not parse payroll.csv.");
+  if (!parsed.data.length) {
+    throw new Error("No payroll records were found in payroll.csv.");
   }
 
+  // Map the actual CSV column names to the existing page fields.
   payrollData = parsed.data.map(p => ({
     fiscal_year: p["Fiscal Year"],
     agency_name: p["Agency Name"],
@@ -141,7 +157,7 @@ async function query() {
   return payrollData;
 }
 
-// Determine the latest fiscal year.
+// Determine the latest fiscal year in payroll.csv.
 async function getLatestYear() {
   if (year) return year;
 
@@ -152,14 +168,14 @@ async function getLatestYear() {
     .filter(y => y > 0);
 
   if (!years.length) {
-    throw new Error("Could not determine the latest payroll fiscal year.");
+    throw new Error("No valid fiscal years found in payroll.csv.");
   }
 
   year = Math.max(...years);
   return year;
 }
 
-// Filter and rank the payroll records locally.
+// Calculate rankings directly from the CSV.
 async function getRankings(view) {
   if (cache[view]) return cache[view];
 
@@ -196,7 +212,7 @@ async function show() {
   });
 
   $("list").replaceChildren();
-  $("status").textContent = "Loading NYPD payroll rankings...";
+  $("status").textContent = "Loading payroll rankings...";
 
   try {
     const records = await getRankings(view);
@@ -206,7 +222,8 @@ async function show() {
     }
 
     $("status").textContent = records.length
-      ? "Top " + records.length + " NYPD employees · Fiscal year " + year
+      ? "Top " + records.length +
+        " employees · Fiscal year " + year
       : "No records found.";
 
     $("list").replaceChildren(
