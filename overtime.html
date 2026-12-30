@@ -1,4 +1,5 @@
 
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -51,6 +52,25 @@ let year;
 let payrollData;
 
 const $ = id => document.getElementById(id);
+
+// Properly converts CSV currency and numeric values.
+function parseNumber(value) {
+  if (value === null || value === undefined || value === "") return 0;
+
+  let cleaned = String(value).trim();
+
+  const negative = /^\(.*\)$/.test(cleaned);
+
+  cleaned = cleaned
+    .replace(/[$,\s]/g, "")
+    .replace(/[()]/g, "");
+
+  const result = Number(cleaned);
+
+  if (!Number.isFinite(result)) return 0;
+
+  return negative ? -result : result;
+}
 
 const money = value =>
   Number(value || 0).toLocaleString("en-US", {
@@ -127,8 +147,8 @@ async function getLatestYear() {
   const rows = await query();
 
   const years = rows
-    .map(p => Number(p.fiscal_year))
-    .filter(y => Number.isFinite(y) && y > 0);
+    .map(p => parseNumber(p.fiscal_year))
+    .filter(y => y > 0);
 
   if (!years.length) {
     throw new Error("Could not determine the latest payroll fiscal year. Check the CSV fiscal_year column.");
@@ -146,19 +166,14 @@ async function getRankings(view) {
   const latest = await getLatestYear();
   const rows = await query();
 
-  const toNumber = value => {
-    const n = Number(String(value || "0").replace(/[$,]/g, ""));
-    return Number.isFinite(n) ? n : 0;
-  };
-
   cache[view] = rows
     .filter(p =>
       !p.agency_name ||
       p.agency_name.trim().toUpperCase() === "POLICE DEPARTMENT"
     )
-    .filter(p => Number(p.fiscal_year) === latest)
-    .filter(p => toNumber(p[field]) > 0)
-    .sort((a, b) => toNumber(b[field]) - toNumber(a[field]))
+    .filter(p => parseNumber(p.fiscal_year) === latest)
+    .filter(p => parseNumber(p[field]) > 0)
+    .sort((a, b) => parseNumber(b[field]) - parseNumber(a[field]))
     .slice(0, 100);
 
   return cache[view];
@@ -208,10 +223,10 @@ async function show() {
 
         s.textContent = p.title_description || "";
 
-        const base = Number(p.regular_gross_paid || 0);
-        const ot = Number(p.total_ot_paid || 0);
-        const other = Number(p.total_other_pay || 0);
-        const hours = Number(p.ot_hours || 0);
+        const base = parseNumber(p.regular_gross_paid);
+        const ot = parseNumber(p.total_ot_paid);
+        const other = parseNumber(p.total_other_pay);
+        const hours = parseNumber(p.ot_hours);
 
         dl.append(
           row("Base pay", money(base)),
