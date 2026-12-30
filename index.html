@@ -3,11 +3,11 @@
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a2b;--fg:#e8edf4;--mut:#9eabc0;--line:#2c3a52;--a:#6ea3e8}}
 body{background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif;max-width:52rem;margin:auto;padding:1rem}
 h1,h2,.total{font-family:Charter,Georgia,serif;line-height:1.15}h2{border-top:2px solid var(--fg);padding-top:.6rem;margin-top:2.5rem}
-a{color:var(--a)}input,button{font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px}input{width:60%}
+a{color:var(--a)}.site-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.2rem 0 1.25rem}.site-head>a{color:var(--fg);text-decoration:none;font-size:1.1rem}.nav-link{display:inline-block;padding:.5rem .8rem;border:1px solid var(--line);border-radius:6px;text-decoration:none;font-weight:600}.nav-link:hover{background:rgba(127,127,127,.08)}input,button{font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px}input{width:60%}
 p{color:var(--mut)}.total{font-size:3rem;color:var(--fg);margin:0}.bar{display:flex;height:2.2rem}
 ul{list-style:none;padding:0}li{display:flex;gap:.6rem;align-items:center;border-bottom:1px solid var(--line);padding:.4rem 0}
 li b{width:.9rem;height:.9rem}li span{margin-left:auto}li a{display:flex;flex:1;gap:.6rem}li a span{color:var(--fg);font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;vertical-align:top;padding:.45rem;border-bottom:1px solid var(--line)}details{margin-top:2.5rem}summary{cursor:pointer;color:var(--a)}</style>
-<a href="#"><strong>Blue Ledger</strong></a>
+<header class="site-head"><a href="/" aria-label="Blue Ledger home"><strong>Blue Ledger</strong></a><nav aria-label="Main navigation"><a class="nav-link" href="/overtime.html">Overtime Rankings</a></nav></header>
 <form><input id=q placeholder="Name or shield number" aria-label="Name or shield number"> <button>Search</button></form>
 <main></main>
 <p>Sources: NYPD Officer Profile (spreadsheets via 50-a.org) and NYC Open Data. Records may be incomplete. An allegation is not a finding of wrongdoing.</p>
