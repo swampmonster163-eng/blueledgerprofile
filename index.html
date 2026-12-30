@@ -212,12 +212,69 @@ async function show(){
    return table(rows.filter(r=>taxOf(r)===String(o.taxid)));
   });
 
-  for(const f of ['awards','discipline','documents','ranks']){
-   fill(f,async()=>{
-    const rows=await get(f);
-    return table(rows.filter(r=>taxOf(r)===String(o.taxid)));
-   });
-  }
+  // Department recognitions grouped by award type
+fill('awards',async()=>{
+ const rows=(await get('awards'))
+  .filter(r=>taxOf(r)===String(o.taxid));
+
+ if(!rows.length)return'<p>No department recognitions found.</p>';
+
+ // Identify the award-type column from the CSV headers
+ const keys=Object.keys(rows[0]);
+ const candidates=[
+  'award_type',
+  'recognition_type',
+  'recognition_category',
+  'category',
+  'award_category',
+  'award',
+  'type'
+ ];
+
+ let typeColumn=candidates.find(k=>keys.includes(k));
+
+ // Fallback: identify another column containing award/type/category
+ if(!typeColumn){
+  typeColumn=keys.find(k=>
+   /award.*type|recognition.*type|award.*categor|recognition.*categor/i.test(k)
+  );
+ }
+
+ if(!typeColumn){
+  return'<p>Could not identify an award-type column in awards.csv. Available columns: '+keys.map(esc).join(', ')+'</p>';
+ }
+
+ // Group records by award type
+ const groups={};
+
+ rows.forEach(r=>{
+  const type=String(r[typeColumn]||'Other / Unclassified').trim()||'Other / Unclassified';
+  if(!groups[type])groups[type]=[];
+  groups[type].push(r);
+ });
+
+ // Display each award category as an expandable section
+ return Object.entries(groups)
+  .sort((a,b)=>a[0].localeCompare(b[0]))
+  .map(([type,records])=>
+   `<details style="border-bottom:1px solid var(--line);padding:.8rem 0">
+    <summary style="cursor:pointer;font-weight:600;color:var(--a)">
+     ${esc(type)} <span style="color:var(--mut);font-weight:400">(${records.length})</span>
+    </summary>
+    <div style="margin-top:1rem">
+     ${table(records)}
+    </div>
+   </details>`
+  ).join('');
+});
+
+// Other officer records remain unchanged
+for(const f of ['discipline','documents','ranks']){
+ fill(f,async()=>{
+  const rows=await get(f);
+  return table(rows.filter(r=>taxOf(r)===String(o.taxid)));
+ });
+}
 
  }catch(e){
   main.innerHTML=`<p>Couldn’t load records: ${esc(e.message)}. Check that officers.csv is in the repository root.</p>`;
