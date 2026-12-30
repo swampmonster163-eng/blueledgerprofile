@@ -39,52 +39,199 @@ dd{margin:0}
 <ol id="list"></ol>
 <p>Source: NYC Open Data, Citywide Payroll. Includes all Police Department employees, uniformed and civilian. Base is regular gross pay for the fiscal year, not the listed salary rate.</p>
 </main>
+
 <script>
-const API="https://data.cityofnewyork.us/resource/k397-673e.json";
-const cache={};
+const API = "https://data.cityofnewyork.us/api/v3/views/k397-673e/query.json";
+
+// Paste your NYC Open Data app token here.
+const APP_TOKEN = "PASTE_YOUR_APP_TOKEN_HERE";
+
+const cache = {};
 let year;
-const $=id=>document.getElementById(id);
-const money=v=>Number(v||0).toLocaleString("en-US",{style:"currency",currency:"USD"});
-async function get(params){
-  const r=await fetch(API+"?"+new URLSearchParams(params));
-  if(!r.ok) throw new Error(r.status);
-  return r.json();
+
+const $ = id => document.getElementById(id);
+
+const money = value =>
+  Number(value || 0).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+  });
+
+const fmt = value =>
+  Number(value || 0).toLocaleString("en-US", {
+    maximumFractionDigits: 1
+  });
+
+function row(label, value, key) {
+  const d = document.createElement("div");
+  if (key) d.className = "key";
+
+  const t = document.createElement("dt");
+  const v = document.createElement("dd");
+
+  t.textContent = label;
+  v.textContent = value;
+
+  d.append(t, v);
+  return d;
 }
-function row(label,value,key){
-  const d=document.createElement("div");
-  if(key) d.className="key";
-  const t=document.createElement("dt"),v=document.createElement("dd");
-  t.textContent=label;v.textContent=value;d.append(t,v);return d;
+
+function extractRows(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data.data)) return data.data;
+  if (Array.isArray(data.results)) return data.results;
+  return [];
 }
-async function show(){
-  const view=location.hash==="#hours"?"hours":"pay";
-  const field=view==="hours"?"ot_hours":"total_ot_paid";
-  $("title").textContent=view==="hours"?"Top Overtime Hours":"Top Overtime Earners";
-  ["pay","hours"].forEach(v=>v===view?$("nav-"+v).setAttribute("aria-current","page"):$("nav-"+v).removeAttribute("aria-current"));
-  $("list").textContent="";
-  $("status").textContent="Loading payroll records…";
-  try{
-    year=year||(await get({"$select":"max(fiscal_year) as y"}))[0].y;
-    cache[view]=cache[view]||await get({
-      "$where":`fiscal_year='${year}' AND upper(agency_name)='POLICE DEPARTMENT' AND ${field} IS NOT NULL`,
-      "$order":field+" DESC","$limit":100});
-    if((location.hash==="#hours"?"hours":"pay")!==view) return;
-    $("status").textContent=cache[view].length?`Top ${cache[view].length}, fiscal year ${year}`:"No records found.";
-    $("list").replaceChildren(...cache[view].map((p,i)=>{
-      const li=document.createElement("li"),h=document.createElement("h2"),s=document.createElement("small"),dl=document.createElement("dl");
-      h.textContent=`${i+1}. ${p.first_name||""} ${p.mid_init||""} ${p.last_name||""}`;
-      s.textContent=p.title_description||"";
-      const base=Number(p.regular_gross_paid||0),ot=Number(p.total_ot_paid||0),other=Number(p.total_other_pay||0);
-      dl.append(row("Base",money(base)),row("Overtime",money(ot),view==="pay"),row("Other",money(other)),
-        row("OT hours",Number(p.ot_hours||0).toLocaleString("en-US"),view==="hours"),row("Total",money(base+ot+other)));
-      li.append(h,s,dl);return li;
-    }));
-  }catch(e){
-    $("status").textContent="Couldn’t load payroll data. Check your connection and reload the page.";
+
+async function query(soql) {
+  const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  };
+
+  if (APP_TOKEN && APP_TOKEN !== "PASTE_YOUR_APP_TOKEN_HERE") {
+    headers["X-App-Token"] = APP_TOKEN;
+  }
+
+  const response = await fetch(API, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      query: soql,
+      page: {
+        pageSize: 100,
+        pageNumber: 1
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const message = await response.text();
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(
+        "NYC Open Data requires a valid app token. Add your token in APP_TOKEN."
+      );
+    }
+
+    throw new Error(
+      "NYC Open Data returned HTTP " + response.status +
+      ": " + message.slice(0, 250)
+    );
+  }
+
+  const data = await response.json();
+  return extractRows(data);
+}
+
+async function getLatestYear() {
+  if (year) return year;
+
+  const rows = await query(
+    "SELECT MAX(fiscal_year) AS y " +
+    "WHERE agency_name = 'POLICE DEPARTMENT'"
+  );
+
+  if (!rows.length || !rows[0].y) {
+    throw new Error("Could not determine the latest payroll fiscal year.");
+  }
+
+  year = Number(rows[0].y);
+  return year;
+}
+
+async function getRankings(view) {
+  if (cache[view]) return cache[view];
+
+  const field = view === "hours" ? "ot_hours" : "total_ot_paid";
+  const latest = await getLatestYear();
+
+  const sql =
+    "SELECT first_name, mid_init, last_name, title_description, " +
+    "regular_gross_paid, total_ot_paid, total_other_pay, ot_hours, " +
+    "base_salary, fiscal_year " +
+    "WHERE agency_name = 'POLICE DEPARTMENT' " +
+    "AND fiscal_year = " + latest + " " +
+    "AND " + field + " IS NOT NULL " +
+    "ORDER BY " + field + " DESC " +
+    "LIMIT 100";
+
+  cache[view] = await query(sql);
+  return cache[view];
+}
+
+async function show() {
+  const view = location.hash === "#hours" ? "hours" : "pay";
+
+  $("title").textContent =
+    view === "hours"
+      ? "Top Overtime Hours"
+      : "Top Overtime Earners";
+
+  ["pay", "hours"].forEach(v => {
+    if (v === view) {
+      $("nav-" + v).setAttribute("aria-current", "page");
+    } else {
+      $("nav-" + v).removeAttribute("aria-current");
+    }
+  });
+
+  $("list").replaceChildren();
+  $("status").textContent = "Loading NYPD payroll rankings...";
+
+  try {
+    const records = await getRankings(view);
+
+    if ((location.hash === "#hours" ? "hours" : "pay") !== view) {
+      return;
+    }
+
+    $("status").textContent = records.length
+      ? "Top " + records.length + " NYPD employees · Fiscal year " + year
+      : "No records found.";
+
+    $("list").replaceChildren(
+      ...records.map((p, i) => {
+        const li = document.createElement("li");
+        const h = document.createElement("h2");
+        const s = document.createElement("small");
+        const dl = document.createElement("dl");
+
+        h.textContent =
+          (i + 1) + ". " +
+          [p.first_name, p.mid_init, p.last_name]
+            .filter(Boolean).join(" ");
+
+        s.textContent = p.title_description || "";
+
+        const base = Number(p.regular_gross_paid || 0);
+        const ot = Number(p.total_ot_paid || 0);
+        const other = Number(p.total_other_pay || 0);
+        const hours = Number(p.ot_hours || 0);
+
+        dl.append(
+          row("Base pay", money(base)),
+          row("Overtime pay", money(ot), view === "pay"),
+          row("Other pay", money(other)),
+          row("OT hours", fmt(hours), view === "hours"),
+          row("Total compensation", money(base + ot + other))
+        );
+
+        li.append(h, s, dl);
+        return li;
+      })
+    );
+
+  } catch (error) {
+    $("status").textContent = error.message;
+    console.error("Blue Ledger payroll error:", error);
   }
 }
-addEventListener("hashchange",show);
+
+addEventListener("hashchange", show);
 show();
 </script>
+
 </body>
 </html>
