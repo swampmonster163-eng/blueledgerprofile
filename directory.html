@@ -35,7 +35,7 @@ body{
  font:16px/1.5 system-ui,sans-serif;
 }
 main{
- max-width:1050px;
+ max-width:1100px;
  margin:auto;
  padding:24px 18px;
 }
@@ -48,14 +48,9 @@ a{color:var(--blue)}
  text-decoration:none;
  margin-bottom:15px;
 }
-h1{
- font-size:1.8rem;
- margin:10px 0 4px;
-}
-.intro{
- color:var(--mute);
- margin:0 0 22px;
-}
+h1{font-size:1.8rem;margin:10px 0 4px}
+h2{font-size:1.2rem;margin:0}
+.intro{color:var(--mute);margin:0 0 22px}
 .columns{
  display:grid;
  grid-template-columns:1fr 1fr;
@@ -71,43 +66,26 @@ h1{
  padding:16px;
  border-bottom:1px solid var(--line);
 }
-.panel-heading h2{
- font-size:1.15rem;
- margin:0;
-}
-.panel-heading small{
- color:var(--mute);
-}
+.panel-heading small{color:var(--mute)}
 .category-list{
  list-style:none;
  margin:0;
  padding:0;
 }
-.category-list li{
- border-bottom:1px solid var(--line);
-}
-.category-list li:last-child{
- border-bottom:0;
-}
+.category-list li{border-bottom:1px solid var(--line)}
+.category-list li:last-child{border-bottom:0}
 .category-list a{
  display:flex;
- align-items:center;
  justify-content:space-between;
  gap:10px;
  padding:11px 16px;
  text-decoration:none;
  font-weight:600;
 }
-.category-list a:hover{
- background:var(--bg);
-}
-.arrow{
- color:var(--mute);
- font-size:1.1rem;
-}
-.results{
- margin-top:30px;
-}
+.category-list a:hover{background:var(--bg)}
+.arrow{color:var(--mute)}
+.results{margin-top:25px}
+.back-link{display:inline-block;margin-bottom:12px;font-weight:600}
 .results-heading{
  display:flex;
  justify-content:space-between;
@@ -118,42 +96,37 @@ h1{
  padding-bottom:10px;
  margin-bottom:10px;
 }
-.results-heading h2{
- margin:0;
- font-size:1.25rem;
-}
-.results-heading small{
- color:var(--mute);
-}
-.officer-list{
- list-style:none;
- padding:0;
- margin:0;
-}
-.officer-list li{
+.results-heading small{color:var(--mute)}
+.table-wrap{
+ overflow-x:auto;
  background:var(--card);
+ border:1px solid var(--line);
+ border-radius:6px;
+}
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:.92rem;
+}
+th,td{
+ text-align:left;
+ padding:11px 12px;
  border-bottom:1px solid var(--line);
- padding:12px 14px;
+ white-space:nowrap;
 }
-.officer-list a{
- font-weight:700;
- text-decoration:none;
-}
-.officer-list a:hover{
- text-decoration:underline;
-}
-.officer-list small{
- display:block;
+th{
+ background:var(--bg);
  color:var(--mute);
+ font-size:.8rem;
+ text-transform:uppercase;
+ letter-spacing:.04em;
 }
-.back-link{
- display:inline-block;
- margin:0 0 12px;
- font-weight:600;
-}
-.status{
- color:var(--mute);
-}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--bg)}
+td a{font-weight:700;text-decoration:none}
+td a:hover{text-decoration:underline}
+.status{color:var(--mute)}
+[hidden]{display:none!important}
 @media(max-width:650px){
  .columns{grid-template-columns:1fr}
  main{padding:18px 14px}
@@ -166,44 +139,61 @@ h1{
 
 <a class="brand" href="./index.html">Blue Ledger</a>
 
-<h1>Officer Directory</h1>
-<p class="intro">
-Browse NYPD officers by rank or command.
-Select a category to view its officers.
-</p>
+<div id="directory-view">
+ <h1>Officer Directory</h1>
+ <p class="intro">Browse NYPD officers by rank or command.</p>
 
-<div id="status" class="status">Loading officer directory...</div>
+ <div class="columns">
 
-<div class="columns" id="directory" hidden>
+  <section class="panel">
+   <div class="panel-heading">
+    <h2>Officers by Rank</h2>
+    <small id="rank-count"></small>
+   </div>
+   <ul class="category-list" id="rank-list"></ul>
+  </section>
 
- <section class="panel">
-  <div class="panel-heading">
-   <h2>Officers by Rank</h2>
-   <small id="rank-count"></small>
-  </div>
-  <ul class="category-list" id="rank-list"></ul>
- </section>
+  <section class="panel">
+   <div class="panel-heading">
+    <h2>Officers by Command</h2>
+    <small id="command-count"></small>
+   </div>
+   <ul class="category-list" id="command-list"></ul>
+  </section>
 
- <section class="panel">
-  <div class="panel-heading">
-   <h2>Officers by Command</h2>
-   <small id="command-count"></small>
-  </div>
-  <ul class="category-list" id="command-list"></ul>
- </section>
-
+ </div>
 </div>
 
-<section class="results" id="results" hidden>
+<div id="results-view" hidden>
  <a class="back-link" href="./directory.html">← Back to directory</a>
 
  <div class="results-heading">
-  <h2 id="results-title"></h2>
+  <div>
+   <h1 id="results-title"></h1>
+   <small id="results-description"></small>
+  </div>
   <small id="results-count"></small>
  </div>
 
- <ul class="officer-list" id="officer-list"></ul>
-</section>
+ <div class="table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>Officer Name</th>
+     <th>Rank</th>
+     <th>Command</th>
+     <th>Shield Number</th>
+     <th>Appointment Date</th>
+     <th>Arrests</th>
+     <th>Recognitions</th>
+    </tr>
+   </thead>
+   <tbody id="officer-table"></tbody>
+  </table>
+ </div>
+</div>
+
+<div id="status" class="status">Loading officer directory...</div>
 
 </main>
 
@@ -219,29 +209,19 @@ function parseCSV(text){
   const c=text[i],next=text[i+1];
 
   if(quoted){
-   if(c==='"'&&next==='"'){
-    field+='"';
-    i++;
-   }else if(c==='"'){
-    quoted=false;
-   }else{
-    field+=c;
-   }
+   if(c==='"'&&next==='"'){field+='"';i++}
+   else if(c==='"')quoted=false;
+   else field+=c;
   }else{
-   if(c==='"'&&field===''){
-    quoted=true;
-   }else if(c===','){
-    row.push(field);
-    field='';
-   }else if(c==='\n'||c==='\r'){
+   if(c==='"'&&field==='')quoted=true;
+   else if(c===','){row.push(field);field=''}
+   else if(c==='\n'||c==='\r'){
     row.push(field);
     field='';
     if(row.some(v=>v!==''))rows.push(row);
     row=[];
     if(c==='\r'&&next==='\n')i++;
-   }else{
-    field+=c;
-   }
+   }else field+=c;
   }
  }
 
@@ -264,17 +244,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>
  '&#'+c.charCodeAt(0)+';'
 );
 
-function categoryLink(type,value){
- const url=new URL('./directory.html',location.href);
- url.searchParams.set('by',type);
- url.searchParams.set('value',value);
- return url.pathname+url.search;
-}
-
-function profileURL(officer){
- if(!officer.taxid)return null;
- return './index.html#o='+encodeURIComponent(officer.taxid);
-}
+const number=v=>{
+ const n=Number(String(v??'0').replace(/[$,\s]/g,''));
+ return Number.isFinite(n)?n:0;
+};
 
 function officerName(o){
  return o.full_name||
@@ -283,10 +256,22 @@ function officerName(o){
   'Unnamed officer';
 }
 
-function makeCategoryList(officers,field,type,target){
+function profileURL(o){
+ if(!o.taxid)return null;
+ return './index.html#o='+encodeURIComponent(o.taxid);
+}
+
+function categoryURL(type,value){
+ const params=new URLSearchParams({
+  by:type,
+  value:value
+ });
+ return './directory.html?'+params.toString();
+}
+
+function makeCategories(officers,field,type,target){
  const values=[...new Set(
-  officers.map(o=>String(o[field]||'').trim())
-   .filter(Boolean)
+  officers.map(o=>String(o[field]||'').trim()).filter(Boolean)
  )].sort((a,b)=>a.localeCompare(b));
 
  target.replaceChildren();
@@ -299,14 +284,14 @@ function makeCategoryList(officers,field,type,target){
   const li=document.createElement('li');
   const a=document.createElement('a');
   const label=document.createElement('span');
-  const number=document.createElement('span');
+  const total=document.createElement('span');
 
-  a.href=categoryLink(type,value);
+  a.href=categoryURL(type,value);
   label.textContent=value;
-  number.className='arrow';
-  number.textContent=count+'  ›';
+  total.className='arrow';
+  total.textContent=count+' ›';
 
-  a.append(label,number);
+  a.append(label,total);
   li.appendChild(a);
   target.appendChild(li);
  });
@@ -314,54 +299,68 @@ function makeCategoryList(officers,field,type,target){
  return values.length;
 }
 
-function showResults(officers,type,value){
+function showCategory(officers,type,value){
  const field=type==='rank'?'rank':'command';
 
  const matches=officers.filter(o=>
   String(o[field]||'').trim()===value
- ).sort((a,b)=>
-  officerName(a).localeCompare(officerName(b))
- );
+ ).sort((a,b)=>officerName(a).localeCompare(officerName(b)));
 
- $('results').hidden=false;
+ $('directory-view').hidden=true;
+ $('results-view').hidden=false;
+
  $('results-title').textContent=value;
- $('results-count').textContent=matches.length+
-  (matches.length===1?' officer':' officers');
+ $('results-description').textContent=
+  type==='rank'?'Officers by rank':'Officers assigned to command';
 
- const list=$('officer-list');
- list.replaceChildren();
+ $('results-count').textContent=
+  matches.length+' '+(matches.length===1?'officer':'officers');
+
+ const tbody=$('officer-table');
+ tbody.replaceChildren();
 
  matches.forEach(o=>{
-  const li=document.createElement('li');
-  const name=officerName(o);
+  const tr=document.createElement('tr');
+
+  const nameCell=document.createElement('td');
   const url=profileURL(o);
 
   if(url){
    const a=document.createElement('a');
    a.href=url;
-   a.textContent=name;
-   li.appendChild(a);
+   a.textContent=officerName(o);
+   nameCell.appendChild(a);
   }else{
-   const strong=document.createElement('strong');
-   strong.textContent=name;
-   li.appendChild(strong);
+   nameCell.textContent=officerName(o);
   }
 
-  const details=document.createElement('small');
-  details.textContent=[
+  const values=[
    o.rank,
    o.command,
-   o.shield_no?'Shield '+o.shield_no:''
-  ].filter(Boolean).join(' · ');
+   o.shield_no,
+   o.appointment_date,
+   number(o.arrest_count).toLocaleString('en-US'),
+   number(o.recognition_count).toLocaleString('en-US')
+  ];
 
-  li.appendChild(details);
-  list.appendChild(li);
+  tr.appendChild(nameCell);
+
+  values.forEach(value=>{
+   const td=document.createElement('td');
+   td.textContent=value||'—';
+   tr.appendChild(td);
+  });
+
+  tbody.appendChild(tr);
  });
 
  if(!matches.length){
-  const li=document.createElement('li');
-  li.textContent='No officers found in this category.';
-  list.appendChild(li);
+  const tr=document.createElement('tr');
+  const td=document.createElement('td');
+  td.colSpan=7;
+  td.textContent='No officers found in this category.';
+  tr.appendChild(td);
+  tbody.appendChild(tr);
  }
 }
 
@@ -379,27 +378,28 @@ async function start(){
    throw new Error('No officer records were found.');
   }
 
-  const rankTotal=makeCategoryList(
+  const rankTotal=makeCategories(
    officers,'rank','rank',$('rank-list')
   );
 
-  const commandTotal=makeCategoryList(
+  const commandTotal=makeCategories(
    officers,'command','command',$('command-list')
   );
 
   $('rank-count').textContent=rankTotal+' ranks';
   $('command-count').textContent=commandTotal+' commands';
 
-  $('status').hidden=true;
-  $('directory').hidden=false;
-
   const params=new URLSearchParams(location.search);
   const type=params.get('by');
   const value=params.get('value');
 
   if((type==='rank'||type==='command')&&value){
-   showResults(officers,type,value);
+   showCategory(officers,type,value);
+  }else{
+   $('directory-view').hidden=false;
   }
+
+  $('status').hidden=true;
 
  }catch(error){
   $('status').textContent='Unable to load directory: '+error.message;
