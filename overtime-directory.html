@@ -113,7 +113,8 @@ table{
  font-size:.88rem;
 }
 th,td{
- text-align:left;
+ text-align:center;
+ vertical-align:middle;
  padding:11px 12px;
  border-bottom:1px solid var(--line);
  white-space:nowrap;
@@ -131,6 +132,7 @@ th{
 th button{
  display:inline-flex;
  align-items:center;
+ justify-content:center;
  gap:6px;
  padding:0;
  border:0;
@@ -148,7 +150,10 @@ tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:var(--bg)}
 td a{font-weight:700;text-decoration:none}
 td a:hover{text-decoration:underline}
-.money{text-align:right;font-variant-numeric:tabular-nums}
+.money{
+ text-align:center;
+ font-variant-numeric:tabular-nums;
+}
 .status{color:var(--mute);margin-top:15px}
 .notice{
  padding:12px 14px;
@@ -459,29 +464,48 @@ function makeCategories(data,field,type,target){
  return values.length;
 }
 
-/* Only the officer name and six requested payroll columns. */
+/* Officer name and six payroll columns, including calculated total pay. */
 const columns=[
  {key:'name',label:'Officer Name',type:'text'},
  {key:'base',label:'Base Salary',type:'number'},
- {key:'regular_hours',label:'Regular Hours',type:'number'},
  {key:'regular_gross',label:'Regular Gross Paid',type:'number'},
  {key:'ot_hours',label:'OT Hours',type:'number'},
  {key:'ot_paid',label:'Total OT Paid',type:'number'},
- {key:'other_pay',label:'Total Other Pay',type:'number'}
+ {key:'other_pay',label:'Total Other Pay',type:'number'},
+ {key:'total_pay',label:'Total Pay',type:'number'}
 ];
 
 function payrollValue(o,key){
  const p=o.payroll||{};
 
  switch(key){
-  case 'name':return officerName(o);
-  case 'base':return p.base_salary||'';
-  case 'regular_hours':return p.regular_hours||'';
-  case 'regular_gross':return p.regular_gross_paid||'';
-  case 'ot_hours':return p.ot_hours||'';
-  case 'ot_paid':return p.total_ot_paid||'';
-  case 'other_pay':return p.total_other_pay||'';
-  default:return '';
+  case 'name':
+   return officerName(o);
+
+  case 'base':
+   return p.base_salary||'';
+
+  case 'regular_gross':
+   return p.regular_gross_paid||'';
+
+  case 'ot_hours':
+   return p.ot_hours||'';
+
+  case 'ot_paid':
+   return p.total_ot_paid||'';
+
+  case 'other_pay':
+   return p.total_other_pay||'';
+
+  case 'total_pay':
+   if(!o.payroll)return '';
+
+   return numberValue(p.regular_gross_paid)+
+    numberValue(p.total_ot_paid)+
+    numberValue(p.total_other_pay);
+
+  default:
+   return '';
  }
 }
 
@@ -490,11 +514,11 @@ function displayValue(o,key){
 
  if(value===''||value===null||value===undefined)return '—';
 
- if(['base','regular_gross','ot_paid','other_pay'].includes(key)){
+ if(['base','regular_gross','ot_paid','other_pay','total_pay'].includes(key)){
   return money(value);
  }
 
- if(['regular_hours','ot_hours'].includes(key)){
+ if(key==='ot_hours'){
   return hours(value);
  }
 
@@ -609,7 +633,7 @@ function renderTable(){
     td.textContent=value;
    }
 
-   if(['base','regular_gross','ot_paid','other_pay'].includes(column.key)){
+   if(['base','regular_gross','ot_paid','other_pay','total_pay'].includes(column.key)){
     td.className='money';
    }
 
