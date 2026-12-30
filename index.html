@@ -1,50 +1,277 @@
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
+
 <style>
-:root{color-scheme:light;--bg:#f3f5f7;--fg:#14233b;--mut:#566176;--line:#cfd6df;--a:#1f4e8c;--b:#d39b22;--c:#6f9c8d}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a2b;--fg:#e8edf4;--mut:#9eabc0;--line:#2c3a52;--a:#6ea3e8}}
-body{background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif;max-width:52rem;margin:auto;padding:1rem}
-h1,h2,.total{font-family:Charter,Georgia,serif;line-height:1.15}
-h2{border-top:2px solid var(--fg);padding-top:.6rem;margin-top:2.5rem}
-a{color:var(--a)}
-input,button{font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px}
-input{width:60%}
-p{color:var(--mut)}
-.total{font-size:3rem;color:var(--fg);margin:0}
-.bar{display:flex;height:2.2rem}
-ul{list-style:none;padding:0}
-li{display:flex;gap:.6rem;align-items:center;border-bottom:1px solid var(--line);padding:.4rem 0}
-li b{width:.9rem;height:.9rem}
-li span{margin-left:auto}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.9rem}
-th,td{text-align:left;vertical-align:top;padding:.45rem;border-bottom:1px solid var(--line)}
-nav{margin:.7rem 0 1rem}
-nav a{display:inline-block;background:var(--a);color:white;text-decoration:none;padding:.55rem .85rem;border-radius:4px;font-weight:600}
+:root{
+ color-scheme:light;
+ --bg:#f5f7fa;
+ --card:#fff;
+ --ink:#142033;
+ --mute:#5a6679;
+ --line:#d5dce6;
+ --blue:#1d4f91;
+ --gold:#d39b22;
+ --green:#6f9c8d;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  color-scheme:dark;
+  --bg:#0e1726;
+  --card:#162236;
+  --ink:#e8eef7;
+  --mute:#9fadc2;
+  --line:#2b3a54;
+  --blue:#8db8f2;
+  --gold:#d8b15e;
+  --green:#83b4a3;
+ }
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--ink);
+ font:16px/1.5 system-ui,sans-serif;
+}
+main{
+ max-width:720px;
+ margin:auto;
+ padding:20px 16px;
+}
+a{color:var(--blue)}
+.brand{
+ display:inline-block;
+ font-size:1.1rem;
+ font-weight:800;
+ text-decoration:none;
+ color:var(--ink);
+ margin-bottom:12px;
+}
+form{
+ display:flex;
+ gap:8px;
+ margin-bottom:12px;
+}
+input,button{
+ font:inherit;
+ padding:10px 12px;
+ border:1px solid var(--line);
+ border-radius:5px;
+}
+input{
+ min-width:0;
+ flex:1;
+ background:var(--card);
+ color:var(--ink);
+}
+button{
+ background:var(--blue);
+ color:white;
+ border-color:var(--blue);
+ cursor:pointer;
+ font-weight:600;
+}
+nav{
+ display:flex;
+ gap:10px;
+ flex-wrap:wrap;
+ margin:10px 0 20px;
+}
+nav a{
+ display:inline-block;
+ background:var(--blue);
+ color:white;
+ text-decoration:none;
+ padding:9px 13px;
+ border-radius:5px;
+ font-weight:700;
+}
 nav a:hover{opacity:.85}
+h1{
+ margin:18px 0 4px;
+ font-size:1.6rem;
+}
+h2{
+ font-size:1rem;
+ margin:0;
+}
+p{
+ color:var(--mute);
+ margin:4px 0 12px;
+}
+.section{
+ margin-top:26px;
+}
+.section-heading{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ border-bottom:2px solid var(--line);
+ padding-bottom:8px;
+ margin-bottom:10px;
+}
+.section-heading h2{
+ font-size:1.15rem;
+}
+.section-heading small{
+ color:var(--mute);
+ font-size:.8rem;
+}
+ol{
+ list-style:none;
+ padding:0;
+ margin:0;
+}
+.ranking-list li{
+ background:var(--card);
+ border-bottom:1px solid var(--line);
+ padding:12px;
+}
+.ranking-name{
+ display:flex;
+ align-items:flex-start;
+ gap:9px;
+}
+.rank-number{
+ color:var(--blue);
+ font-weight:800;
+ min-width:24px;
+}
+.ranking-name a{
+ font-weight:700;
+ text-decoration:none;
+}
+.ranking-name a:hover{text-decoration:underline}
+.ranking-name strong{font-weight:700}
+small{
+ color:var(--mute);
+}
+dl{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:4px 16px;
+ margin:8px 0 0;
+ font-variant-numeric:tabular-nums;
+}
+dl div{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+}
+dt{color:var(--mute)}
+dd{margin:0;text-align:right}
+.key{
+ font-weight:700;
+ color:var(--blue);
+}
+.status{
+ color:var(--mute);
+ font-size:.9rem;
+}
+.dashboard-grid{
+ display:grid;
+ grid-template-columns:1fr;
+ gap:4px;
+}
+.profile-result{
+ background:var(--card);
+ border-bottom:1px solid var(--line);
+ padding:12px;
+}
+.profile-result a{
+ font-weight:700;
+}
+.profile-result small{
+ display:block;
+}
+.profile-heading{
+ border-bottom:2px solid var(--line);
+ padding-bottom:8px;
+ margin-top:20px;
+}
+.scroll{overflow-x:auto}
+table{
+ border-collapse:collapse;
+ width:100%;
+ font-size:.9rem;
+}
+th,td{
+ text-align:left;
+ vertical-align:top;
+ padding:.45rem;
+ border-bottom:1px solid var(--line);
+}
+.total{
+ font-size:2.5rem;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+.bar{
+ display:flex;
+ height:1.8rem;
+ overflow:hidden;
+ border-radius:3px;
+}
+ul.pay-breakdown{
+ list-style:none;
+ padding:0;
+}
+ul.pay-breakdown li{
+ display:flex;
+ gap:8px;
+ align-items:center;
+ border-bottom:1px solid var(--line);
+ padding:7px 0;
+}
+ul.pay-breakdown li span:last-child{margin-left:auto}
+.color-key{
+ width:12px;
+ height:12px;
+ display:inline-block;
+}
+details{
+ border-bottom:1px solid var(--line);
+ padding:12px 0;
+}
+summary{
+ cursor:pointer;
+ color:var(--blue);
+ font-weight:700;
+}
+@media(max-width:480px){
+ dl{grid-template-columns:1fr}
+ form{flex-wrap:wrap}
+ form input{width:100%;flex-basis:100%}
+}
 </style>
 </head>
+
 <body>
+<main>
 
-<a href="#"><strong>Blue Ledger</strong></a>
+<a class="brand" href="./index.html">Blue Ledger</a>
 
-<form>
+<form id="search-form">
 <input id="q" placeholder="Name or shield number" aria-label="Name or shield number">
-<button>Search</button>
+<button type="submit">Search</button>
 </form>
 
 <nav>
 <a href="./overtime.html">Overtime Rankings</a>
 </nav>
 
-<main></main>
+<main id="content"></main>
+
+</main>
 
 <script>
-const main=document.querySelector('main');
+const content=document.getElementById('content');
 const cache={};
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -53,8 +280,10 @@ function parseCSV(text){
  const rows=[];
  let row=[],field='',quoted=false;
  text=String(text).replace(/^\uFEFF/,'');
+
  for(let i=0;i<text.length;i++){
   const c=text[i],next=text[i+1];
+
   if(quoted){
    if(c==='"'&&next==='"'){field+='"';i++}
    else if(c==='"')quoted=false;
@@ -63,17 +292,23 @@ function parseCSV(text){
    if(c==='"'&&field==='')quoted=true;
    else if(c===','){row.push(field);field=''}
    else if(c==='\n'||c==='\r'){
-    row.push(field);field='';
+    row.push(field);
+    field='';
     if(row.some(v=>v!==''))rows.push(row);
     row=[];
     if(c==='\r'&&next==='\n')i++;
    }else field+=c;
   }
  }
+
  row.push(field);
  if(row.some(v=>v!==''))rows.push(row);
  if(!rows.length)return[];
- const headers=rows.shift().map(h=>h.trim().toLowerCase().replace(/\W+/g,'_'));
+
+ const headers=rows.shift().map(h=>
+  h.trim().toLowerCase().replace(/\W+/g,'_')
+ );
+
  return rows.map(values=>{
   const obj={};
   headers.forEach((h,i)=>obj[h]=values[i]??'');
@@ -82,78 +317,373 @@ function parseCSV(text){
 }
 
 const get=f=>cache[f]??=fetch('./'+f+'.csv')
- .then(r=>{if(!r.ok)throw Error(f+'.csv download failed (HTTP '+r.status+')');return r.text()})
+ .then(r=>{
+  if(!r.ok)throw Error(f+'.csv download failed (HTTP '+r.status+')');
+  return r.text();
+ })
  .then(parseCSV)
- .catch(e=>{delete cache[f];throw e});
+ .catch(e=>{
+  delete cache[f];
+  throw e;
+ });
 
 const taxOf=r=>String(r.taxid??r.tax_id??'');
 
 const day=s=>{
  s=String(s||'').split(/[T ]/)[0];
  if(!s)return'';
+
  if(s.includes('/')){
   const[m,d,y]=s.split('/');
   return`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
  }
+
  return s;
 };
 
 const num=v=>{
- const n=Number(String(v??'0').replace(/[$,\s]/g,'').replace(/[()]/g,''));
- return Number.isFinite(n)?(String(v).includes('(')&&String(v).includes(')')?-n:n):0;
+ const raw=String(v??'0');
+ const n=Number(raw.replace(/[$,\s]/g,'').replace(/[()]/g,''));
+ return Number.isFinite(n)
+  ?(raw.includes('(')&&raw.includes(')')?-n:n)
+  :0;
 };
 
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+const fmt=v=>Number(v||0).toLocaleString('en-US');
 const sql=s=>String(s||'').toUpperCase().trim();
 
 function table(rows,hideHeaders=false){
  if(!rows.length)return'<p>No records in this source.</p>';
- const cols=Object.keys(rows[0]).filter(c=>!['taxid','tax_id'].includes(c)&&!c.startsWith('timestamp'));
- const cell=v=>String(v??'').startsWith('https://')?`<a href="${esc(v)}">Open</a>`:esc(v);
+
+ const cols=Object.keys(rows[0]).filter(c=>
+  !['taxid','tax_id'].includes(c)&&!c.startsWith('timestamp')
+ );
+
+ const cell=v=>
+  String(v??'').startsWith('https://')
+   ?`<a href="${esc(v)}" target="_blank" rel="noopener">Open</a>`
+   :esc(v);
 
  return'<div class="scroll"><table>'+
-  (hideHeaders?'':'<tr>'+cols.map(c=>`<th>${esc(c.replaceAll('_',' '))}</th>`).join('')+'</tr>')+
-  rows.map(r=>'<tr>'+cols.map(c=>`<td>${cell(r[c])}</td>`).join('')+'</tr>').join('')+
+  (hideHeaders?'':'<tr>'+cols.map(c=>
+   `<th>${esc(c.replaceAll('_',' '))}</th>`
+  ).join('')+'</tr>')+
+  rows.map(r=>'<tr>'+cols.map(c=>
+   `<td>${cell(r[c])}</td>`
+  ).join('')+'</tr>').join('')+
   '</table></div>';
+}
+
+function row(label,value,key){
+ const d=document.createElement('div');
+ if(key)d.className='key';
+
+ const t=document.createElement('dt');
+ const v=document.createElement('dd');
+
+ t.textContent=label;
+ v.textContent=value;
+
+ d.append(t,v);
+ return d;
+}
+
+function section(title,subtitle,items,id){
+ return`
+  <section class="section" id="${id}">
+   <div class="section-heading">
+    <h2>${title}</h2>
+    <small>${subtitle}</small>
+   </div>
+   ${items}
+  </section>
+ `;
+}
+
+// Match payroll records to officer profiles.
+// Only link a name when the name and appointment date match.
+function findOfficer(payroll,officers){
+ const matches=officers.filter(o=>
+  sql(o.first_name)===sql(payroll.first_name)&&
+  sql(o.last_name)===sql(payroll.last_name)&&
+  day(o.appointment_date)===day(payroll.agency_start_date)
+ );
+
+ if(matches.length===1)return matches[0];
+
+ const nameMatches=officers.filter(o=>
+  sql(o.first_name)===sql(payroll.first_name)&&
+  sql(o.last_name)===sql(payroll.last_name)
+ );
+
+ if(matches.length===0&&nameMatches.length===1)return nameMatches[0];
+
+ return null;
+}
+
+function officerName(o){
+ return[o.first_name,o.middle_initial,o.last_name]
+  .filter(Boolean).join(' ');
+}
+
+function profileLink(o,label){
+ if(!o)return`<strong>${esc(label)}</strong>`;
+
+ return`<a href="#o=${encodeURIComponent(o.taxid)}">${esc(label)}</a>`;
+}
+
+// Create a ranking card using the overtime page's visual style.
+function rankingCard(position,title,subtitle,details,link){
+ const li=document.createElement('li');
+ const heading=document.createElement('div');
+ heading.className='ranking-name';
+
+ const number=document.createElement('span');
+ number.className='rank-number';
+ number.textContent=position+'.';
+
+ const name=document.createElement('div');
+ name.innerHTML=link||`<strong>${esc(title)}</strong>`;
+
+ const sub=document.createElement('small');
+ sub.textContent=subtitle||'';
+
+ name.appendChild(document.createElement('br'));
+ name.appendChild(sub);
+
+ heading.append(number,name);
+ li.appendChild(heading);
+
+ const dl=document.createElement('dl');
+ details.forEach(d=>dl.appendChild(row(d[0],d[1],d[2])));
+ li.appendChild(dl);
+
+ return li;
+}
+
+function renderRanking(id,records,makeCard){
+ const list=document.getElementById(id);
+ list.replaceChildren();
+
+ records.slice(0,10).forEach((record,i)=>{
+  list.appendChild(makeCard(record,i+1));
+ });
+
+ if(!records.length){
+  const li=document.createElement('li');
+  li.textContent='No ranking records found.';
+  list.appendChild(li);
+ }
+}
+
+async function dashboard(){
+ content.innerHTML=`
+  <div class="status" id="dashboard-status">Loading Blue Ledger rankings...</div>
+  <div class="dashboard-grid">
+   <section class="section">
+    <div class="section-heading">
+     <h2>Top 10 Overtime Earners</h2>
+     <small id="pay-year">Loading...</small>
+    </div>
+    <ol class="ranking-list" id="top-overtime"></ol>
+   </section>
+
+   <section class="section">
+    <div class="section-heading">
+     <h2>Top 10 Award Earners</h2>
+     <small>Department recognitions</small>
+    </div>
+    <ol class="ranking-list" id="top-awards"></ol>
+   </section>
+
+   <section class="section">
+    <div class="section-heading">
+     <h2>Top 10 Arrests</h2>
+     <small>Arrest totals</small>
+    </div>
+    <ol class="ranking-list" id="top-arrests"></ol>
+   </section>
+  </div>
+ `;
+
+ try{
+  const [officers,payroll]=await Promise.all([
+   get('officers'),
+   get('payroll')
+  ]);
+
+  const validPayroll=payroll.filter(r=>
+   sql(r.agency_name)==='POLICE DEPARTMENT'
+  );
+
+  const years=validPayroll
+   .map(r=>num(r.fiscal_year))
+   .filter(y=>y>0);
+
+  if(!years.length)throw Error('No valid fiscal years found in payroll.csv.');
+
+  const latestYear=Math.max(...years);
+  document.getElementById('pay-year').textContent='FY '+latestYear;
+
+  // OVERTIME RANKINGS
+  const currentPayroll=validPayroll.filter(r=>
+   num(r.fiscal_year)===latestYear
+  );
+
+  const payrollGroups={};
+
+  currentPayroll.forEach(r=>{
+   const key=String(r.payroll_number||'').trim()||
+    [sql(r.first_name),sql(r.last_name),day(r.agency_start_date)].join('|');
+
+   if(!payrollGroups[key]){
+    payrollGroups[key]={
+     first_name:r.first_name,
+     mid_init:r.mid_init,
+     last_name:r.last_name,
+     agency_start_date:r.agency_start_date,
+     base:0,
+     overtime:0,
+     other:0,
+     hours:0,
+     title:r.title_description
+    };
+   }
+
+   const g=payrollGroups[key];
+   g.base+=num(r.regular_gross_paid);
+   g.overtime+=num(r.total_ot_paid);
+   g.other+=num(r.total_other_pay);
+   g.hours+=num(r.ot_hours);
+  });
+
+  const overtimeRankings=Object.values(payrollGroups)
+   .filter(r=>r.overtime>0)
+   .sort((a,b)=>b.overtime-a.overtime)
+   .slice(0,10);
+
+  renderRanking('top-overtime',overtimeRankings,(r,i)=>{
+   const officer=findOfficer(r,officers);
+   const name=[r.first_name,r.mid_init,r.last_name].filter(Boolean).join(' ');
+
+   return rankingCard(
+    i,
+    name,
+    r.title||'Police Department',
+    [
+     ['Overtime pay',money(r.overtime),true],
+     ['Base pay',money(r.base)],
+     ['Other pay',money(r.other)],
+     ['OT hours',fmt(r.hours)]
+    ],
+    profileLink(officer,name)
+   );
+  });
+
+  // AWARD RANKINGS
+  const awardRankings=officers
+   .map(o=>({...o,_awardCount:num(o.recognition_count)}))
+   .filter(o=>o._awardCount>0)
+   .sort((a,b)=>b._awardCount-a._awardCount)
+   .slice(0,10);
+
+  renderRanking('top-awards',awardRankings,(o,i)=>{
+   return rankingCard(
+    i,
+    o.full_name,
+    [o.rank,o.command].filter(Boolean).join(' · '),
+    [
+     ['Department recognitions',fmt(o._awardCount),true],
+     ['Shield',o.shield_no||'Not listed']
+    ],
+    profileLink(o,o.full_name)
+   );
+  });
+
+  // ARREST RANKINGS
+  const arrestRankings=officers
+   .map(o=>({...o,_arrestCount:num(o.arrest_count)}))
+   .filter(o=>o._arrestCount>0)
+   .sort((a,b)=>b._arrestCount-a._arrestCount)
+   .slice(0,10);
+
+  renderRanking('top-arrests',arrestRankings,(o,i)=>{
+   return rankingCard(
+    i,
+    o.full_name,
+    [o.rank,o.command].filter(Boolean).join(' · '),
+    [
+     ['Total arrests',fmt(o._arrestCount),true],
+     ['Shield',o.shield_no||'Not listed']
+    ],
+    profileLink(o,o.full_name)
+   );
+  });
+
+  document.getElementById('dashboard-status').textContent=
+   'Rankings based on the latest available payroll fiscal year and officer profile data.';
+
+ }catch(e){
+  const status=document.getElementById('dashboard-status');
+  if(status)status.textContent='Could not load homepage rankings: '+e.message;
+  console.error('Blue Ledger dashboard error:',e);
+ }
 }
 
 async function pay(o){
  const all=await get('payroll');
+
  let rows=all.filter(r=>
-  sql(r.agency_name)==='POLICE DEPARTMENT' &&
-  sql(r.last_name)===sql(o.last_name) &&
-  sql(r.first_name)===sql(o.first_name) &&
+  sql(r.agency_name)==='POLICE DEPARTMENT'&&
+  sql(r.last_name)===sql(o.last_name)&&
+  sql(r.first_name)===sql(o.first_name)&&
   day(r.agency_start_date)===day(o.appointment_date)
  );
 
  const mi=r=>sql(r.mid_init);
+
  if(new Set(rows.map(mi)).size>1){
-  rows=rows.filter(r=>mi(r)===(sql(o.middle_initial).replaceAll('.','')));
+  rows=rows.filter(r=>
+   mi(r)===(sql(o.middle_initial).replaceAll('.',''))
+  );
  }
- if(!rows.length)return'<p>No confident payroll match. We don’t guess between similar names.</p>';
+
+ if(!rows.length){
+  return'<p>No confident payroll match. We don’t guess between similar names.</p>';
+ }
 
  const year=Math.max(...rows.map(r=>num(r.fiscal_year)));
  rows=rows.filter(r=>num(r.fiscal_year)===year);
 
  const sum=k=>rows.reduce((t,r)=>t+num(r[k]),0);
+
  const parts=[
-  ['Regular pay',sum('regular_gross_paid'),'a'],
-  ['Overtime',sum('total_ot_paid'),'b'],
-  ['Other pay',sum('total_other_pay'),'c']
+  ['Regular pay',sum('regular_gross_paid'),'blue'],
+  ['Overtime',sum('total_ot_paid'),'gold'],
+  ['Other pay',sum('total_other_pay'),'green']
  ];
+
  const scale=parts.reduce((t,p)=>t+Math.max(p[1],0),0)||1;
 
  return`<p class="total">${money(parts.reduce((t,p)=>t+p[1],0))}</p>
  <p>Paid in fiscal year ${year}</p>
- <div class="bar">${parts.map(p=>`<i style="width:${Math.max(p[1],0)/scale*100}%;background:var(--${p[2]})"></i>`).join('')}</div>
- <ul>${parts.map(p=>`<li><b style="background:var(--${p[2]})"></b>${p[0]}<span>${money(p[1])}</span></li>`).join('')}</ul>
+ <div class="bar">${parts.map(p=>
+  `<i style="width:${Math.max(p[1],0)/scale*100}%;background:var(--${p[2]})"></i>`
+ ).join('')}</div>
+ <ul class="pay-breakdown">${parts.map(p=>
+  `<li><span class="color-key" style="background:var(--${p[2]})"></span>${p[0]}<span>${money(p[1])}</span></li>`
+ ).join('')}</ul>
  <p>Base salary rate ${money(Math.max(...rows.map(r=>num(r.base_salary))))}. ${Math.round(sum('ot_hours'))} overtime hours. Matched by name and start date.</p>`;
 }
 
 async function fill(id,job){
  const el=document.getElementById(id);
- try{el.innerHTML=await job()}
- catch(e){el.innerHTML=`<p>Couldn’t load this: ${esc(e.message)}. Check that the CSV file exists in the repository root.</p>`}
+ try{
+  el.innerHTML=await job();
+ }catch(e){
+  el.innerHTML=`<p>Couldn’t load this: ${esc(e.message)}. Check that the CSV file exists in the repository root.</p>`;
+ }
 }
 
 let turn=0;
@@ -163,11 +693,11 @@ async function show(){
  const[kind,v='']=location.hash.slice(1).split('=');
 
  if(!v){
-  main.innerHTML='';
+  await dashboard();
   return;
  }
 
- main.innerHTML='<p>Loading records…</p>';
+ content.innerHTML='<p class="status">Loading records...</p>';
 
  try{
   const all=await get('officers');
@@ -176,25 +706,32 @@ async function show(){
   if(kind==='s'){
    const q=decodeURIComponent(v).toUpperCase().trim();
    const w=q.split(/[\s,]+/);
+
    const hits=all.filter(o=>
     /^\d+$/.test(q)
      ?String(o.shield_no)===q
      :w.every(x=>String(o.full_name||'').toUpperCase().includes(x))
    ).slice(0,100);
 
-   main.innerHTML=hits.map(o=>
-    `<p><a href="#o=${encodeURIComponent(o.taxid)}">${esc(o.full_name)}</a><br>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}</p>`
+   content.innerHTML=hits.map(o=>
+    `<div class="profile-result">
+     <a href="#o=${encodeURIComponent(o.taxid)}">${esc(o.full_name)}</a>
+     <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}</small>
+    </div>`
    ).join('')||'<p>No officers found. Try a last name only.</p>';
+
    return;
   }
 
   const o=all.find(x=>String(x.taxid)===decodeURIComponent(v));
+
   if(!o){
-   main.innerHTML='<p>No officer with that ID.</p>';
+   content.innerHTML='<p>No officer with that ID.</p>';
    return;
   }
 
-  const sec=(id,title)=>`<h2>${title}</h2><div id="${id}"><p>Loading…</p></div>`;
+  const sec=(id,title)=>
+   `<h2 class="profile-heading">${title}</h2><div id="${id}"><p>Loading...</p></div>`;
 
   const arrestTypes=[
    ['felony','Felony'],
@@ -204,11 +741,11 @@ async function show(){
    ['other','Other']
   ];
 
-  main.innerHTML=
+  content.innerHTML=
    `<h1>${esc(o.full_name)}</h1>
    <p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. Appointed ${esc(o.appointment_date)}.</p>`
    +sec('pay','Pay')
-   +`<h2>Arrests: ${esc(o.arrest_count||0)}</h2>`
+   +`<h2 class="profile-heading">Arrests: ${esc(o.arrest_count||0)}</h2>`
    +table(arrestTypes.map(([field,label])=>({
      type:label,
      count:o['arrests_'+field]||0
@@ -226,7 +763,6 @@ async function show(){
    return table(rows.filter(r=>taxOf(r)===String(o.taxid)));
   });
 
-  // Department recognitions grouped by award type
   fill('awards',async()=>{
    const rows=(await get('awards'))
     .filter(r=>taxOf(r)===String(o.taxid));
@@ -268,13 +804,9 @@ async function show(){
    return Object.entries(groups)
     .sort((a,b)=>a[0].localeCompare(b[0]))
     .map(([type,records])=>
-     `<details style="border-bottom:1px solid var(--line);padding:.8rem 0">
-      <summary style="cursor:pointer;font-weight:600;color:var(--a)">
-       ${esc(type)} <span style="color:var(--mut);font-weight:400">(${records.length})</span>
-      </summary>
-      <div style="margin-top:1rem">
-       ${table(records)}
-      </div>
+     `<details>
+      <summary>${esc(type)} (${records.length})</summary>
+      <div style="margin-top:1rem">${table(records)}</div>
      </details>`
     ).join('');
   });
@@ -287,13 +819,14 @@ async function show(){
   }
 
  }catch(e){
-  main.innerHTML=`<p>Couldn’t load records: ${esc(e.message)}. Check that officers.csv is in the repository root.</p>`;
+  content.innerHTML=`<p>Couldn’t load records: ${esc(e.message)}. Check that officers.csv is in the repository root.</p>`;
  }
 }
 
-document.querySelector('form').onsubmit=e=>{
+document.getElementById('search-form').onsubmit=e=>{
  e.preventDefault();
- location.hash='s='+encodeURIComponent(document.getElementById('q').value);
+ const q=document.getElementById('q').value.trim();
+ if(q)location.hash='s='+encodeURIComponent(q);
 };
 
 onhashchange=show;
