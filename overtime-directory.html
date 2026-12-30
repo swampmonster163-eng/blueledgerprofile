@@ -467,12 +467,13 @@ function makeCategories(data,field,type,target){
 /* Officer name and six payroll columns, including calculated total pay. */
 const columns=[
  {key:'name',label:'Officer Name',type:'text'},
+ {key:'total_pay',label:'Total Pay',type:'number'},
  {key:'base',label:'Base Salary',type:'number'},
  {key:'regular_gross',label:'Regular Gross Paid',type:'number'},
  {key:'ot_hours',label:'OT Hours',type:'number'},
  {key:'ot_paid',label:'Total OT Paid',type:'number'},
- {key:'other_pay',label:'Total Other Pay',type:'number'},
- {key:'total_pay',label:'Total Pay',type:'number'}
+ {key:'other_pay',label:'Total Other Pay',type:'number'}
+ 
 ];
 
 function payrollValue(o,key){
