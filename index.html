@@ -198,7 +198,7 @@ async function show(){
    <p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. Appointed ${esc(o.appointment_date)}.</p>`
    +sec('pay','Pay')
    +`<h2>Arrests: ${esc(o.arrest_count||0)}</h2>`
-   +table(['Felony','Misdemeanor','Biolation','Infraction','Other'].map(t=>({type:t,count:o['arrests_'+t]||0})))
+   +table(['felony','misdemeanor','violation','infraction','other'].map(t=>({type:t,count:o['arrests_'+t]||0})))
    +sec('awards',`Department recognitions: ${esc(o.recognition_count||0)}`)
    +sec('ccrb','CCRB allegations')
    +sec('discipline','Department discipline')
