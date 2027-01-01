@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build data | Blue Ledger</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:600px;margin:auto;padding:20px}label{display:block;margin:16px 0}button,a{font:inherit}pre{white-space:pre-wrap}</style></head><body>
+<h1>Build site data</h1>
+<label>officers.csv <input type="file" id="o" accept=".csv"></label>
+<label>payroll.csv <input type="file" id="p" accept=".csv"></label>
+<button id="go">Build</button>
+<pre id="out"></pre>
+<a id="dl" hidden download="blue-ledger-data.zip">Download data zip</a>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function parseCSV(text){
+ const rows=[];
+ let row=[],field='',quoted=false;
+ text=String(text).replace(/^\uFEFF/,'');
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i],next=text[i+1];
+  if(quoted){
+   if(c==='"'&&next==='"'){field+='"';i++;}
+   else if(c==='"')quoted=false;
+   else field+=c;
+  }else if(c==='"'&&field===''){
+   quoted=true;
+  }else if(c===','){
+   row.push(field);
+   field='';
+  }else if(c==='\n'||c==='\r'){
+   row.push(field);
+   field='';
+   if(row.some(v=>v!==''))rows.push(row);
+   row=[];
+   if(c==='\r'&&next==='\n')i++;
+  }else{
+   field+=c;
+  }
+ }
+
+ row.push(field);
+ if(row.some(v=>v!==''))rows.push(row);
+ if(!rows.length)return[];
+
+ const headers=rows.shift().map(h=>h.trim().toLowerCase().replace(/\W+/g,'_'));
+ return rows.map(values=>{
+  const obj={};
+  headers.forEach((h,i)=>obj[h]=values[i]??'');
+  return obj;
+ });
+}
+
+
+/* Ignores accents, punctuation, spaces and Jr/Sr/II/III/IV. */
+const noSuffix=s=>String(s??'').replace(/\b(jr|sr|ii|iii|iv)\b\.?/gi,'').trim();
+const clean=s=>noSuffix(s).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'');
+function nameParts(o){
+ let first=o.first_name,last=o.last_name,middle=o.middle_initial||o.middle_init;
+ if(!first||!last){
+  const full=noSuffix(o.full_name);
+  let words;
+  if(full.includes(',')){
+   const [l,g=''] =full.split(',');
+   words=g.trim().split(/\s+/);last=l;first=words[0];middle=middle||words[1];
+  }else{
+   words=full.split(/\s+/);first=words[0];last=words.length>1?words[words.length-1]:'';
+   middle=middle||(words.length>2?words[1]:'');
+  }
+ }
+ return {first:clean(first),last:clean(last),middle:clean(middle).charAt(0)};
+}
+function day(v){
+ const s=String(v??'').trim(),iso=s.match(/^\d{4}-\d{2}-\d{2}/);
+ if(iso)return iso[0];
+ const d=new Date(s);
+ return s&&!isNaN(d)?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+}
+const num=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0;
+function match(officer,index){
+ const n=nameParts(officer);
+ if(!n.first||!n.last)return {why:'Name could not be read'};
+ const same=index.get(n.first+'|'+n.last);
+ if(!same)return {why:'Name not in this payroll year'};
+ let c=same.filter(x=>!(n.middle&&x.middle&&n.middle!==x.middle));
+ if(!c.length)return {why:'Middle initial differs'};
+ const date=day(officer.appointment_date||officer.appointmentdate);
+ const dated=c.filter(x=>date&&x.start===date);
+ if(dated.length)c=dated;
+ return c.length===1?{pay:c[0].row}:{why:'Several payroll records share this name'};
+}
+const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+
+$('go').onclick=async()=>{
+ try{
+  const [of,pf]=[$('o').files[0],$('p').files[0]];
+  if(!of||!pf)throw new Error('Choose both files first.');
+  $('out').textContent='Working...';$('dl').hidden=true;
+  const officers=parseCSV(await of.text());
+  const police=parseCSV(await pf.text()).filter(p=>/police department/i.test(p.agency_name));
+  const year=police.reduce((m,p)=>Math.max(m,num(p.fiscal_year)),0);
+  if(!officers.length||!year)throw new Error('Could not read officers or police payroll rows.');
+  const index=new Map();
+  for(const row of police){
+   if(num(row.fiscal_year)!==year)continue;
+   const key=clean(row.first_name)+'|'+clean(row.last_name);
+   if(!index.has(key))index.set(key,[]);
+   index.get(key).push({row,middle:clean(row.mid_init).charAt(0),start:day(row.agency_start_date)});
+  }
+  const groups={rank:new Map(),command:new Map()},missed=[['name','rank','command','reason']],reasons={};
+  for(const o of officers){
+   const name=o.full_name||[o.first_name,o.middle_initial,o.last_name].filter(Boolean).join(' ')||'Unnamed officer';
+   const {pay,why}=match(o,index);
+   if(why){reasons[why]=(reasons[why]||0)+1;missed.push([name,o.rank,o.command,why]);}
+   const money=pay?[num(pay.regular_gross_paid)+num(pay.total_ot_paid)+num(pay.total_other_pay),num(pay.base_salary),num(pay.regular_gross_paid),num(pay.ot_hours),num(pay.total_ot_paid),num(pay.total_other_pay)]:Array(6).fill(null);
+   const row=[name,...money,o.taxid||o.tax_id||''];
+   for(const type in groups){
+    const label=String(o[type]||'').trim(),key=label.toLowerCase();
+    if(!key)continue;
+    if(!groups[type].has(key))groups[type].set(key,{name:label,rows:[]});
+    groups[type].get(key).rows.push(row);
+   }
+  }
+  const zip=new JSZip(),folder=zip.folder('data'),summary={year};
+  for(const type in groups){
+   summary[type]=[...groups[type].values()].sort((a,b)=>a.name.localeCompare(b.name)).map((g,i)=>{
+    const file=type+'-'+i+'.json';
+    folder.file(file,JSON.stringify(g.rows));
+    return {name:g.name,count:g.rows.length,file};
+   });
+  }
+  folder.file('index.json',JSON.stringify(summary));
+  zip.file('unmatched.csv',missed.map(r=>r.map(quote).join(',')).join('\n'));
+  $('dl').href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));
+  $('dl').hidden=false;
+  $('out').textContent='Fiscal year '+year+'\n'+(officers.length-missed.length+1)+' of '+officers.length+' matched\n\n'+Object.entries(reasons).map(([k,v])=>v+': '+k).join('\n');
+ }catch(e){$('out').textContent='Error: '+e.message;}
+};
+</script></body></html>
