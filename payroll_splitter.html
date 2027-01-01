@@ -1,219 +1,528 @@
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Payroll CSV splitter</title>
+<title>Payroll TaxID Matcher & CSV Splitter</title>
 <style>
-:root{color-scheme:light;--bg:#f3f5f7;--card:#fff;--ink:#14212e;--mute:#556575;--line:#c5ced8;--go:#1d4f91;--on:#fff}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101820;--card:#18232e;--ink:#e8eef4;--mute:#9fb0c0;--line:#354556;--go:#8ab8f0;--on:#0d1a29}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:38rem;margin:auto;padding:2.5rem 1.25rem}
-h1{font-size:1.9rem;margin:0 0 .5rem}
+:root{
+ color-scheme:light;
+ --bg:#f3f5f7;--card:#fff;--ink:#14212e;
+ --mute:#556575;--line:#c5ced8;--go:#1d4f91;
+ --on:#fff;--good:#18794e;--bad:#b42318
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#101820;--card:#18232e;
+ --ink:#e8eef4;--mute:#9fb0c0;--line:#354556;
+ --go:#8ab8f0;--on:#0d1a29}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:16px/1.5 system-ui,sans-serif}
+main{max-width:48rem;margin:auto;padding:2rem 1.25rem}
+h1{font-size:1.8rem;margin:0 0 .5rem}
+h2{font-size:1.1rem;margin:0 0 .5rem}
 p{color:var(--mute)}
-.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1.25rem}
-button{font:inherit;font-weight:600;padding:.6rem 1rem;margin:.75rem .5rem 0 0;border:1px solid var(--go);border-radius:4px;background:var(--go);color:var(--on);cursor:pointer}
+.box{background:var(--card);border:1px solid var(--line);
+ border-radius:7px;padding:1.2rem;margin-top:1rem}
+.file{display:block;width:100%;padding:.8rem;
+ border:1px solid var(--line);border-radius:5px;margin:.5rem 0 1rem}
+button{font:inherit;font-weight:600;padding:.65rem 1rem;
+ margin:.5rem .5rem 0 0;border:1px solid var(--go);
+ border-radius:4px;background:var(--go);color:var(--on);cursor:pointer}
 button:disabled{opacity:.4;cursor:default}
-input{font:inherit;max-width:100%}
 progress{width:100%;margin-top:1rem}
 #status{color:var(--ink);overflow-wrap:anywhere}
+.small{font-size:.85rem}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem;margin-top:1rem}
+.stat{padding:.8rem;background:var(--bg);border:1px solid var(--line);border-radius:5px}
+.stat strong{display:block;font-size:1.4rem}
+.good{color:var(--good)}
+.bad{color:var(--bad)}
+ul{padding-left:1.3rem}
 </style>
 </head>
 <body>
 <main>
-<h1>Payroll CSV splitter</h1>
-<p>Makes one CSV for each fiscal year and title description, named like <strong>2024_POLICE OFFICER.csv</strong>. Your file stays on this computer.</p>
+<h1>Payroll TaxID Matcher & CSV Splitter</h1>
+<p>
+Automatically cross-references payroll records against officers.csv,
+assigns verified taxids, removes unmatched records, and creates
+separate payroll files by fiscal year and title description.
+</p>
+
 <div class="box">
-<input type="file" id="file" accept=".csv,text/csv" aria-label="Choose payroll.csv">
-<div>
+<h2>1. Select source files</h2>
+
+<label for="payroll"><strong>Payroll CSV</strong></label>
+<input class="file" type="file" id="payroll" accept=".csv,text/csv">
+
+<label for="officers"><strong>Officers CSV</strong></label>
+<input class="file" type="file" id="officers" accept=".csv,text/csv">
+
+<button id="process" disabled>Match officers and process payroll</button>
+
+<progress id="bar" max="1" value="0" hidden></progress>
+<p id="status" role="status">Choose both CSV files to begin.</p>
+</div>
+
+<div class="box">
+<h2>2. Processing results</h2>
+<div class="stats">
+ <div class="stat"><span class="small">Payroll records</span><strong id="total">0</strong></div>
+ <div class="stat"><span class="small">Successfully matched</span><strong class="good" id="matched">0</strong></div>
+ <div class="stat"><span class="small">Unmatched records</span><strong class="bad" id="unmatched">0</strong></div>
+ <div class="stat"><span class="small">Output files</span><strong id="files">0</strong></div>
+</div>
+<p class="small" id="details">Results will appear here after processing.</p>
+</div>
+
+<div class="box">
+<h2>3. Export cleaned payroll</h2>
 <button id="folder" disabled>Save into a folder</button>
 <button id="zip" disabled>Download as ZIP</button>
+<p class="small">
+The export contains one CSV per fiscal year and title description,
+plus one master UNMATCHED_OFFICERS.csv report.
+Existing payroll columns are preserved and taxid is appended.
+</p>
 </div>
-<progress id="bar" max="1" value="0" hidden></progress>
-<p id="status" role="status">Choose payroll.csv to start.</p>
-</div>
-<p>For a large file, use “Save into a folder” in Chrome or Edge. Pick an empty folder, because files with the same names are overwritten.</p>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const say = t => $('status').textContent = t;
-const canFolder = 'showDirectoryPicker' in window;
 
-$('file').onchange = () => {
-  const ok = !!$('file').files[0];
-  $('zip').disabled = !ok;
-  $('folder').disabled = !ok || !canFolder;
-  $('bar').hidden = true;
-  say(ok ? 'Ready to split.' + (canFolder ? '' : ' This browser can only make a ZIP.') : 'Choose payroll.csv to start.');
+<div class="box">
+<h2>Matching safeguards</h2>
+<ul class="small">
+<li>Automatically detects column names and common variations.</li>
+<li>Uses names, middle initials, dates, payroll identifiers,
+agency information, titles, and other available identifying fields.</li>
+<li>Does not assign taxids using a name alone when multiple candidates exist.</li>
+<li>Flags conflicting and ambiguous records rather than guessing.</li>
+<li>Preserves original payroll values in retained records.</li>
+<li>Does not modify either source file.</li>
+</ul>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>$('status').textContent=t;
+const canFolder='showDirectoryPicker' in window;
+let outputs=null;
+let unmatchedRows=[];
+let stats={total:0,matched:0,unmatched:0};
+
+$('payroll').onchange=check;
+$('officers').onchange=check;
+
+function check(){
+ const ready=$('payroll').files[0]&&$('officers').files[0];
+ $('process').disabled=!ready;
+ say(ready?'Both files selected. Ready to process.':
+ 'Choose payroll.csv and officers.csv to begin.');
+}
+
+function parseCSV(text){
+ const rows=[];
+ let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(quoted){
+   if(c==='"'&&text[i+1]==='"'){field+='"';i++}
+   else if(c==='"')quoted=false;
+   else field+=c;
+  }else{
+   if(c==='"')quoted=true;
+   else if(c===','){row.push(field);field=''}
+   else if(c==='\n'){
+    row.push(field.replace(/\r$/,''));
+    rows.push(row);row=[];field='';
+   }else field+=c;
+  }
+ }
+ if(quoted)throw Error('CSV ends inside a quoted field.');
+ if(field.length||row.length){
+  row.push(field.replace(/\r$/,''));
+  rows.push(row);
+ }
+ return rows;
+}
+
+function normHeader(s){
+ return String(s||'').toLowerCase().normalize('NFKD')
+ .replace(/[\u0300-\u036f]/g,'')
+ .replace(/[^a-z0-9]/g,'');
+}
+
+function normValue(s){
+ return String(s??'').toLowerCase().normalize('NFKD')
+ .replace(/[\u0300-\u036f]/g,'')
+ .replace(/[^a-z0-9]/g,'');
+}
+
+function dateValue(s){
+ const v=String(s||'').trim();
+ if(!v)return '';
+ let m=v.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+ if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ m=v.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+ if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
+ const d=new Date(v);
+ if(!Number.isNaN(d.getTime()))
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ return normValue(v);
+}
+
+function detect(headers,aliases){
+ const normalized=headers.map(normHeader);
+ for(const alias of aliases){
+  const i=normalized.indexOf(normHeader(alias));
+  if(i>=0)return i;
+ }
+ return -1;
+}
+
+const fields={
+ taxid:['taxid','tax id','tax_id','employee tax id','employee taxid','tin'],
+ first:['first name','firstname','first','given name','employee first name'],
+ last:['last name','lastname','last','surname','employee last name'],
+ middle:['middle initial','middleinitial','middle name','mi','middle'],
+ date:['agency start date','appointment date','date of appointment','hire date','start date'],
+ title:['title description','title','rank','job title','position'],
+ agency:['agency name','agency','department','employer'],
+ payroll:['payroll number','payroll no','employee number','employee id'],
+ borough:['work location borough','borough','work borough'],
+ basis:['pay basis','basis'],
+ fiscal:['fiscal year','fiscal_year','year'],
+ leave:['leave status','status']
 };
 
-function fields(rec) {
-  const out = []; let cur = '', q = false;
-  for (let i = 0; i < rec.length; i++) {
-    const c = rec[i];
-    if (q) {
-      if (c !== '"') cur += c;
-      else if (rec[i + 1] === '"') { cur += '"'; i++; }
-      else q = false;
-    } else if (c === '"') q = true;
-    else if (c === ',') { out.push(cur); cur = ''; }
-    else cur += c;
-  }
-  out.push(cur);
-  return out;
+function mapColumns(headers){
+ const map={};
+ for(const [key,aliases] of Object.entries(fields))
+  map[key]=detect(headers,aliases);
+ return map;
 }
 
-// Streams the file one record at a time, keeping quoted line breaks intact.
-async function readRecords(file, onRecord) {
-  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
-  let rest = '', pending = '', odd = false, read = 0;
-  const take = line => {
-    for (let i = line.indexOf('"'); i !== -1; i = line.indexOf('"', i + 1)) odd = !odd;
-    pending += line;
-    if (odd) { pending += '\n'; return; }
-    const rec = pending.replace(/\r$/, '');
-    pending = '';
-    if (rec) onRecord(rec);
-  };
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    read += value.length;
-    const lines = (rest + value).split('\n');
-    rest = lines.pop();
-    lines.forEach(take);
-    await flush(false);
-    $('bar').value = Math.min(read / file.size, 1);
-  }
-  if (rest) take(rest);
-  if (odd) throw new Error('The file ends inside a quoted value, so it may be cut off or damaged.');
+function get(row,i){
+ return i>=0?String(row[i]??'').trim():'';
 }
 
-const table = new Uint32Array(256).map((_, n) => {
-  for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
-  return n;
-});
-function crc32(bytes, crc) {
-  let c = ~crc;
-  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 255] ^ (c >>> 8);
-  return ~c >>> 0;
+function getDate(row,map){
+ return dateValue(get(row,map.date));
 }
 
-let groups, buffered;
-const enc = new TextEncoder();
-
-// Moves buffered text into Blobs so the browser can keep it out of memory.
-async function flush(force) {
-  if (!force && buffered < 30e6) return;
-  for (const g of groups.values()) {
-    if (!g.rows.length) continue;
-    const bytes = enc.encode(g.rows.join(''));
-    g.crc = crc32(bytes, g.crc);
-    g.size += bytes.length;
-    g.parts.push(new Blob([bytes]));
-    g.rows = [];
-  }
-  buffered = 0;
+function value(row,i,kind){
+ const v=get(row,i);
+ return kind==='date'?dateValue(v):normValue(v);
 }
 
-const clean = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 150) || 'UNKNOWN';
-
-async function split(file) {
-  groups = new Map(); buffered = 0;
-  let header, year, title, rows = 0;
-  await readRecords(file, rec => {
-    const f = fields(rec);
-    if (!header) {
-      const names = f.map(h => h.toLowerCase().replace(/[^a-z]/g, ''));
-      year = names.indexOf('fiscalyear');
-      title = names.indexOf('titledescription');
-      if (year < 0 || title < 0) throw new Error('No fiscal_year and title_description columns in the first row. Found: ' + f.join(', '));
-      header = rec;
-      return;
-    }
-    const name = clean(f[year] || '') + '_' + clean(f[title] || '') + '.csv';
-    const key = name.toUpperCase();
-    let g = groups.get(key);
-    if (!g) groups.set(key, g = { name, rows: [header + '\r\n'], parts: [], crc: 0, size: 0 });
-    g.rows.push(rec + '\r\n');
-    buffered += rec.length;
-    rows++;
-  });
-  await flush(true);
-  if (!rows) throw new Error('The file has no data rows.');
-  return rows;
+function same(a,b){
+ return a!==''&&b!==''&&a===b;
 }
 
-// Uncompressed ZIP with ZIP64 end records, so more than 65,535 files works.
-function makeZip() {
-  const body = [], dir = [];
-  let offset = 0, dirSize = 0;
-  const bytes = list => {
-    const out = [];
-    for (const [v, n] of list) {
-      let x = BigInt(v);
-      for (let i = 0; i < n; i++) { out.push(Number(x & 255n)); x >>= 8n; }
-    }
-    return new Uint8Array(out);
-  };
-  for (const g of groups.values()) {
-    const name = enc.encode(g.name);
-    if (offset + g.size > 0xFFFF0000) throw new Error('This is too big for a ZIP. Use “Save into a folder” in Chrome or Edge.');
-    const meta = [[0x800,2],[0,2],[0,2],[33,2],[g.crc,4],[g.size,4],[g.size,4],[name.length,2],[0,2]];
-    const local = bytes([[0x04034b50,4],[20,2],...meta]);
-    body.push(local, name, ...g.parts);
-    const central = bytes([[0x02014b50,4],[20,2],[20,2],...meta,[0,2],[0,2],[0,2],[0,4],[offset,4]]);
-    dir.push(central, name);
-    offset += local.length + name.length + g.size;
-    dirSize += central.length + name.length;
-  }
-  const n = groups.size;
-  const end = bytes([
-    [0x06064b50,4],[44,8],[45,2],[45,2],[0,4],[0,4],[n,8],[n,8],[dirSize,8],[offset,8],
-    [0x07064b50,4],[0,4],[offset + dirSize,8],[1,4],
-    [0x06054b50,4],[0,2],[0,2],[Math.min(n,0xFFFF),2],[Math.min(n,0xFFFF),2],[dirSize,4],[offset,4],[0,2]
+function clean(s){
+ return String(s||'UNKNOWN')
+ .replace(/[\\/:*?"<>|\x00-\x1f]/g,'-')
+ .replace(/\s+/g,' ').trim()
+ .replace(/[. ]+$/,'').slice(0,150)||'UNKNOWN';
+}
+
+function quoteCSV(s){
+ const v=String(s??'');
+ return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+}
+
+function makeCSV(rows){
+ return rows.map(r=>r.map(quoteCSV).join(',')).join('\r\n')+'\r\n';
+}
+
+function makeKey(row,map){
+ return ['first','last','middle','date','title','agency',
+ 'payroll','borough','basis'].map(k=>
+  value(row,map[k],k==='date'?'date':'normal')
+ ).join('|');
+}
+
+function candidateScore(p,o,pm,om){
+ let score=0,compared=0,conflicts=[];
+ const tests=[
+  ['first',8],['last',8],['middle',4],['date',10],
+  ['title',3],['agency',2],['payroll',5],
+  ['borough',1],['basis',1]
+ ];
+ for(const [key,weight] of tests){
+  const a=value(p,pm[key],key==='date'?'date':'normal');
+  const b=value(o,om[key],key==='date'?'date':'normal');
+  if(!a||!b)continue;
+  compared++;
+  if(a===b)score+=weight;
+  else conflicts.push(key);
+ }
+ return {score,compared,conflicts};
+}
+
+function matchOfficer(p,officers,pm,om){
+ const first=value(p,pm.first),last=value(p,pm.last);
+ if(!first||!last)return {reason:'Missing first or last name.'};
+
+ const candidates=[];
+ for(const o of officers){
+  const f=value(o,om.first),l=value(o,om.last);
+  if(f!==first||l!==last)continue;
+  const result=candidateScore(p,o,pm,om);
+  candidates.push({row:o,...result});
+ }
+
+ if(!candidates.length)
+  return {reason:'No officer with the same first and last name.'};
+
+ // Require both names and at least one matching independent identifier.
+ const valid=candidates.filter(c=>
+  c.conflicts.length===0&&
+  c.compared>=3&&
+  c.score>=16&&
+  value(p,pm.date,'date')&&
+  value(c.row,om.date,'date')&&
+  value(p,pm.date,'date')===value(c.row,om.date,'date')
+ );
+
+ if(!valid.length){
+  const anyDate=candidates.some(c=>
+   value(c.row,om.date,'date')&&
+   value(p,pm.date,'date')===value(c.row,om.date,'date')
+  );
+  return {reason:anyDate?
+   'Conflicting identifying information or insufficient corroboration.':
+   'Appointment date missing or does not match.'};
+ }
+
+ const taxids=valid.map(c=>get(c.row,om.taxid));
+ if(taxids.some(t=>!t))
+  return {reason:'Matching officer record has a missing taxid.'};
+
+ const unique=[...new Set(taxids.map(normValue))];
+ if(unique.length!==1)
+  return {reason:'Multiple matching officer records have conflicting taxids.'};
+
+ if(valid.length>1){
+  const details=valid.map(c=>makeKey(c.row,om));
+  if(new Set(details).size>1)
+   return {reason:'Multiple possible officer matches remain.'};
+  return {reason:'Duplicate officer records prevent a unique match.'};
+ }
+
+ return {taxid:taxids[0],officer:valid[0].row};
+}
+
+function validateHeaders(headers,map,type){
+ const missing=[];
+ for(const key of ['first','last']){
+  if(map[key]<0)missing.push(key);
+ }
+ if(type==='officers'&&map.taxid<0)missing.push('taxid');
+ if(type==='payroll'&&map.date<0)missing.push('agency start date');
+ if(type==='payroll'&&map.fiscal<0)missing.push('fiscal year');
+ if(type==='payroll'&&map.title<0)missing.push('title description');
+ if(missing.length)
+  throw Error(type+' CSV is missing required columns: '+missing.join(', ')+
+  '. Detected headers: '+headers.join(', '));
+}
+
+async function process(){
+ $('process').disabled=true;
+ $('bar').hidden=false;$('bar').value=0;
+ outputs=null;unmatchedRows=[];
+ stats={total:0,matched:0,unmatched:0};
+ try{
+  say('Reading payroll and officer files…');
+  const [pt,ot]=await Promise.all([
+   $('payroll').files[0].text(),
+   $('officers').files[0].text()
   ]);
-  return new Blob([...body, ...dir, end], { type: 'application/zip' });
+  const pr=parseCSV(pt),or=parseCSV(ot);
+  if(pr.length<2||or.length<2)throw Error('One of the CSV files has no data rows.');
+
+  const ph=pr[0],oh=or[0];
+  const pm=mapColumns(ph),om=mapColumns(oh);
+  validateHeaders(ph,pm,'payroll');
+  validateHeaders(oh,om,'officers');
+
+  const officers=or.slice(1).filter(r=>r.some(x=>String(x).trim()));
+  const payroll=pr.slice(1).filter(r=>r.some(x=>String(x).trim()));
+  const seenTax=new Map();
+
+  for(const o of officers){
+   const t=normValue(get(o,om.taxid));
+   if(!t)continue;
+   if(!seenTax.has(t))seenTax.set(t,[]);
+   seenTax.get(t).push(o);
+  }
+
+  const duplicateTaxids=new Set(
+   [...seenTax].filter(([,v])=>v.length>1).map(([k])=>k)
+  );
+
+  // Preflight duplicate taxids: records pointing to a shared taxid
+  // cannot be safely assigned automatically.
+  const groups=new Map();
+  const unmatchedHeader=[
+   'first_name','middle_initial','last_name','agency_start_date',
+   'title_description','fiscal_year','payroll_number',
+   'reason_unmatched','details'
+  ];
+
+  const goodHeader=[...ph,'taxid'];
+  const unmatched=[unmatchedHeader];
+  const matchedRows=[];
+  let i=0;
+
+  for(const p of payroll){
+   stats.total++;
+   const result=matchOfficer(p,officers,pm,om);
+   let reason=result.reason||'';
+   if(result.taxid&&duplicateTaxids.has(normValue(result.taxid))){
+    reason='TaxID is shared by multiple officer records.';
+   }
+
+   if(reason){
+    stats.unmatched++;
+    unmatched.push([
+     get(p,pm.first),get(p,pm.middle),get(p,pm.last),
+     get(p,pm.date),get(p,pm.title),get(p,pm.fiscal),
+     get(p,pm.payroll),reason,
+     'Payroll values: '+ph.map((h,j)=>h+': '+get(p,j)).join('; ')
+    ]);
+   }else{
+    stats.matched++;
+    const output=[...p,result.taxid];
+    matchedRows.push(output);
+    const filename=clean(get(p,pm.fiscal))+'_'
+      +clean(get(p,pm.title))+'.csv';
+    const key=filename.toUpperCase();
+    if(!groups.has(key))groups.set(key,{name:filename,rows:[goodHeader]});
+    groups.get(key).rows.push(output);
+   }
+   i++;
+   if(i%500===0){
+    $('bar').value=i/payroll.length;
+    say('Matching payroll record '+i.toLocaleString()+
+     ' of '+payroll.length.toLocaleString()+'…');
+    await new Promise(r=>setTimeout(r,0));
+   }
+  }
+
+  if(!matchedRows.length)
+   throw Error('No records could be safely matched. Review the unmatched report logic and source files.');
+
+  outputs=new Map();
+  for(const g of groups.values())outputs.set(g.name,makeCSV(g.rows));
+  outputs.set('UNMATCHED_OFFICERS.csv',makeCSV(unmatched));
+
+  $('total').textContent=stats.total.toLocaleString();
+  $('matched').textContent=stats.matched.toLocaleString();
+  $('unmatched').textContent=stats.unmatched.toLocaleString();
+  $('files').textContent=outputs.size.toLocaleString();
+  $('details').textContent=
+   'Detected payroll columns: '+ph.join(', ')+
+   '. Detected officer columns: '+oh.join(', ')+
+   '. Files are grouped by fiscal year and title description.';
+
+  $('zip').disabled=false;
+  $('folder').disabled=!canFolder;
+  $('bar').value=1;
+  say('Completed. '+stats.matched.toLocaleString()+
+   ' payroll records matched; '+stats.unmatched.toLocaleString()+
+   ' excluded and reported.');
+ }catch(e){
+  outputs=null;
+  $('zip').disabled=true;$('folder').disabled=true;
+  say('Stopped: '+e.message);
+ }finally{
+  $('process').disabled=false;
+ }
 }
 
-async function run(toFolder) {
-  const file = $('file').files[0];
-  let dirHandle;
-  if (toFolder) {
-    try { dirHandle = await showDirectoryPicker({ mode: 'readwrite' }); }
-    catch (e) { if (e.name !== 'AbortError') say('Could not open that folder: ' + e.message); return; }
+async function saveFolder(){
+ if(!outputs)return;
+ let dir;
+ try{
+  dir=await window.showDirectoryPicker({mode:'readwrite'});
+ }catch(e){
+  if(e.name!=='AbortError')say('Could not open folder: '+e.message);
+  return;
+ }
+ try{
+  let i=0;
+  for(const [name,data] of outputs){
+   const handle=await dir.getFileHandle(name,{create:true});
+   const writer=await handle.createWritable();
+   await writer.write(data);await writer.close();
+   i++;
+   $('bar').value=i/outputs.size;
+   say('Saving '+i+' of '+outputs.size+' files…');
   }
-  for (const id of ['file', 'folder', 'zip']) $(id).disabled = true;
-  $('bar').hidden = false; $('bar').value = 0;
-  say('Reading and splitting…');
-  try {
-    const rows = await split(file);
-    const total = groups.size;
-    if (toFolder) {
-      let i = 0;
-      for (const g of groups.values()) {
-        const w = await (await dirHandle.getFileHandle(g.name, { create: true })).createWritable();
-        await w.write(new Blob(g.parts));
-        await w.close();
-        if (++i % 50 === 0 || i === total) { say(`Saving file ${i} of ${total}…`); $('bar').value = i / total; }
-      }
-    } else {
-      say('Building the ZIP…');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(makeZip());
-      a.download = 'payroll_split.zip';
-      a.click();
-    }
-    say(`Done. Split ${rows.toLocaleString()} rows into ${total.toLocaleString()} files.`);
-  } catch (e) {
-    say('Stopped: ' + e.message);
-  }
-  groups = null;
-  $('file').disabled = false; $('zip').disabled = false; $('folder').disabled = !canFolder;
+  say('Done. Saved '+i+' CSV files.');
+ }catch(e){say('Saving stopped: '+e.message)}
 }
 
-$('folder').onclick = () => run(true);
-$('zip').onclick = () => run(false);
+async function downloadZip(){
+ if(!outputs)return;
+ try{
+  say('Building ZIP…');
+  const files=[...outputs];
+  const parts=[],central=[];
+  let offset=0,centralSize=0;
+  const encoder=new TextEncoder();
+  const u16=n=>[n&255,(n>>>8)&255];
+  const u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  const crcTable=new Uint32Array(256).map((_,n)=>{
+   for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;
+   return n;
+  });
+  function crc(bytes){
+   let c=0xffffffff;
+   for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);
+   return (c^0xffffffff)>>>0;
+  }
+  for(const [name,data] of files){
+   const n=encoder.encode(name),b=encoder.encode(data),c=crc(b);
+   if(b.length>0xffffffff||offset+b.length>0xffffffff)
+    throw Error('ZIP is too large. Use Save into a folder.');
+   const local=new Uint8Array([
+    ...u32(0x04034b50),...u16(20),...u16(0x800),
+    ...u16(0),...u16(0),...u16(0x21),
+    ...u32(c),...u32(b.length),...u32(b.length),
+    ...u16(n.length),...u16(0),...n
+   ]);
+   parts.push(local,b);
+   const entry=new Uint8Array([
+    ...u32(0x02014b50),...u16(20),...u16(20),
+    ...u16(0x800),...u16(0),...u16(0),...u16(0x21),
+    ...u32(c),...u32(b.length),...u32(b.length),
+    ...u16(n.length),...u16(0),...u16(0),
+    ...u16(0),...u32(0),...u32(offset),...n
+   ]);
+   central.push(entry);centralSize+=entry.length;
+   offset+=local.length+b.length;
+  }
+  const end=new Uint8Array([
+   ...u32(0x06054b50),...u16(0),...u16(0),
+   ...u16(files.length),...u16(files.length),
+   ...u32(centralSize),...u32(offset),...u16(0)
+  ]);
+  const blob=new Blob([...parts,...central,end],{type:'application/zip'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='cleaned_payroll.zip';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  say('ZIP download created.');
+ }catch(e){say('ZIP stopped: '+e.message)}
+}
+
+$('process').onclick=process;
+$('folder').onclick=saveFolder;
+$('zip').onclick=downloadZip;
 </script>
 </body>
 </html>
