@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payroll CSV splitter</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5f7;--card:#fff;--ink:#14212e;--mute:#556575;--line:#c5ced8;--go:#1d4f91;--on:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101820;--card:#18232e;--ink:#e8eef4;--mute:#9fb0c0;--line:#354556;--go:#8ab8f0;--on:#0d1a29}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:38rem;margin:auto;padding:2.5rem 1.25rem}
+h1{font-size:1.9rem;margin:0 0 .5rem}
+p{color:var(--mute)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1.25rem}
+button{font:inherit;font-weight:600;padding:.6rem 1rem;margin:.75rem .5rem 0 0;border:1px solid var(--go);border-radius:4px;background:var(--go);color:var(--on);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+input{font:inherit;max-width:100%}
+progress{width:100%;margin-top:1rem}
+#status{color:var(--ink);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Payroll CSV splitter</h1>
+<p>Makes one CSV for each fiscal year and title description, named like <strong>2024_POLICE OFFICER.csv</strong>. Your file stays on this computer.</p>
+<div class="box">
+<input type="file" id="file" accept=".csv,text/csv" aria-label="Choose payroll.csv">
+<div>
+<button id="folder" disabled>Save into a folder</button>
+<button id="zip" disabled>Download as ZIP</button>
+</div>
+<progress id="bar" max="1" value="0" hidden></progress>
+<p id="status" role="status">Choose payroll.csv to start.</p>
+</div>
+<p>For a large file, use “Save into a folder” in Chrome or Edge. Pick an empty folder, because files with the same names are overwritten.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('status').textContent = t;
+const canFolder = 'showDirectoryPicker' in window;
+
+$('file').onchange = () => {
+  const ok = !!$('file').files[0];
+  $('zip').disabled = !ok;
+  $('folder').disabled = !ok || !canFolder;
+  $('bar').hidden = true;
+  say(ok ? 'Ready to split.' + (canFolder ? '' : ' This browser can only make a ZIP.') : 'Choose payroll.csv to start.');
+};
+
+function fields(rec) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < rec.length; i++) {
+    const c = rec[i];
+    if (q) {
+      if (c !== '"') cur += c;
+      else if (rec[i + 1] === '"') { cur += '"'; i++; }
+      else q = false;
+    } else if (c === '"') q = true;
+    else if (c === ',') { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+// Streams the file one record at a time, keeping quoted line breaks intact.
+async function readRecords(file, onRecord) {
+  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '', pending = '', odd = false, read = 0;
+  const take = line => {
+    for (let i = line.indexOf('"'); i !== -1; i = line.indexOf('"', i + 1)) odd = !odd;
+    pending += line;
+    if (odd) { pending += '\n'; return; }
+    const rec = pending.replace(/\r$/, '');
+    pending = '';
+    if (rec) onRecord(rec);
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    read += value.length;
+    const lines = (rest + value).split('\n');
+    rest = lines.pop();
+    lines.forEach(take);
+    await flush(false);
+    $('bar').value = Math.min(read / file.size, 1);
+  }
+  if (rest) take(rest);
+  if (odd) throw new Error('The file ends inside a quoted value, so it may be cut off or damaged.');
+}
+
+const table = new Uint32Array(256).map((_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
+  return n;
+});
+function crc32(bytes, crc) {
+  let c = ~crc;
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return ~c >>> 0;
+}
+
+let groups, buffered;
+const enc = new TextEncoder();
+
+// Moves buffered text into Blobs so the browser can keep it out of memory.
+async function flush(force) {
+  if (!force && buffered < 30e6) return;
+  for (const g of groups.values()) {
+    if (!g.rows.length) continue;
+    const bytes = enc.encode(g.rows.join(''));
+    g.crc = crc32(bytes, g.crc);
+    g.size += bytes.length;
+    g.parts.push(new Blob([bytes]));
+    g.rows = [];
+  }
+  buffered = 0;
+}
+
+const clean = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 150) || 'UNKNOWN';
+
+async function split(file) {
+  groups = new Map(); buffered = 0;
+  let header, year, title, rows = 0;
+  await readRecords(file, rec => {
+    const f = fields(rec);
+    if (!header) {
+      const names = f.map(h => h.toLowerCase().replace(/[^a-z]/g, ''));
+      year = names.indexOf('fiscalyear');
+      title = names.indexOf('titledescription');
+      if (year < 0 || title < 0) throw new Error('No fiscal_year and title_description columns in the first row. Found: ' + f.join(', '));
+      header = rec;
+      return;
+    }
+    const name = clean(f[year] || '') + '_' + clean(f[title] || '') + '.csv';
+    const key = name.toUpperCase();
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { name, rows: [header + '\r\n'], parts: [], crc: 0, size: 0 });
+    g.rows.push(rec + '\r\n');
+    buffered += rec.length;
+    rows++;
+  });
+  await flush(true);
+  if (!rows) throw new Error('The file has no data rows.');
+  return rows;
+}
+
+// Uncompressed ZIP with ZIP64 end records, so more than 65,535 files works.
+function makeZip() {
+  const body = [], dir = [];
+  let offset = 0, dirSize = 0;
+  const bytes = list => {
+    const out = [];
+    for (const [v, n] of list) {
+      let x = BigInt(v);
+      for (let i = 0; i < n; i++) { out.push(Number(x & 255n)); x >>= 8n; }
+    }
+    return new Uint8Array(out);
+  };
+  for (const g of groups.values()) {
+    const name = enc.encode(g.name);
+    if (offset + g.size > 0xFFFF0000) throw new Error('This is too big for a ZIP. Use “Save into a folder” in Chrome or Edge.');
+    const meta = [[0x800,2],[0,2],[0,2],[33,2],[g.crc,4],[g.size,4],[g.size,4],[name.length,2],[0,2]];
+    const local = bytes([[0x04034b50,4],[20,2],...meta]);
+    body.push(local, name, ...g.parts);
+    const central = bytes([[0x02014b50,4],[20,2],[20,2],...meta,[0,2],[0,2],[0,2],[0,4],[offset,4]]);
+    dir.push(central, name);
+    offset += local.length + name.length + g.size;
+    dirSize += central.length + name.length;
+  }
+  const n = groups.size;
+  const end = bytes([
+    [0x06064b50,4],[44,8],[45,2],[45,2],[0,4],[0,4],[n,8],[n,8],[dirSize,8],[offset,8],
+    [0x07064b50,4],[0,4],[offset + dirSize,8],[1,4],
+    [0x06054b50,4],[0,2],[0,2],[Math.min(n,0xFFFF),2],[Math.min(n,0xFFFF),2],[dirSize,4],[offset,4],[0,2]
+  ]);
+  return new Blob([...body, ...dir, end], { type: 'application/zip' });
+}
+
+async function run(toFolder) {
+  const file = $('file').files[0];
+  let dirHandle;
+  if (toFolder) {
+    try { dirHandle = await showDirectoryPicker({ mode: 'readwrite' }); }
+    catch (e) { if (e.name !== 'AbortError') say('Could not open that folder: ' + e.message); return; }
+  }
+  for (const id of ['file', 'folder', 'zip']) $(id).disabled = true;
+  $('bar').hidden = false; $('bar').value = 0;
+  say('Reading and splitting…');
+  try {
+    const rows = await split(file);
+    const total = groups.size;
+    if (toFolder) {
+      let i = 0;
+      for (const g of groups.values()) {
+        const w = await (await dirHandle.getFileHandle(g.name, { create: true })).createWritable();
+        await w.write(new Blob(g.parts));
+        await w.close();
+        if (++i % 50 === 0 || i === total) { say(`Saving file ${i} of ${total}…`); $('bar').value = i / total; }
+      }
+    } else {
+      say('Building the ZIP…');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(makeZip());
+      a.download = 'payroll_split.zip';
+      a.click();
+    }
+    say(`Done. Split ${rows.toLocaleString()} rows into ${total.toLocaleString()} files.`);
+  } catch (e) {
+    say('Stopped: ' + e.message);
+  }
+  groups = null;
+  $('file').disabled = false; $('zip').disabled = false; $('folder').disabled = !canFolder;
+}
+
+$('folder').onclick = () => run(true);
+$('zip').onclick = () => run(false);
+</script>
+</body>
+</html>
