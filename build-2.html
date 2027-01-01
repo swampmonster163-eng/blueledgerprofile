@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build data | Blue Ledger</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:600px;margin:auto;padding:20px}label{display:block;margin:16px 0}button,a{font:inherit}pre{white-space:pre-wrap}input[type=search]{width:100%;font:inherit;padding:8px}.card{border:1px solid #8886;border-radius:6px;padding:10px;margin:8px 0}.card button{margin:6px 6px 0 0;text-align:left}[hidden]{display:none}</style></head><body>
+<h1>Build site data</h1>
+<p>Uses officers.csv and payroll.csv from this website. Choose a file only to use a different one.</p>
+<label>officers.csv <input type="file" id="o" accept=".csv"></label>
+<label>payroll.csv <input type="file" id="p" accept=".csv"></label>
+<button id="go">Build</button>
+<pre id="out"></pre>
+<div id="tools" hidden>
+<h2>Manual matches</h2>
+<label>Load saved overrides.json <input type="file" id="load" accept=".json"></label>
+<input type="search" id="find" placeholder="Search officers by name, command or tax ID">
+<label><input type="checkbox" id="only" checked> Unmatched only</label>
+<div id="list"></div>
+<p><button id="save">Download overrides.json</button> <button id="make">Make data zip</button></p>
+</div>
+<a id="dl" hidden download="blue-ledger-data.zip">Download data zip</a>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function parseCSV(text){
+ const rows=[];
+ let row=[],field='',quoted=false;
+ text=String(text).replace(/^\uFEFF/,'');
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i],next=text[i+1];
+  if(quoted){
+   if(c==='"'&&next==='"'){field+='"';i++;}
+   else if(c==='"')quoted=false;
+   else field+=c;
+  }else if(c==='"'&&field===''){
+   quoted=true;
+  }else if(c===','){
+   row.push(field);
+   field='';
+  }else if(c==='\n'||c==='\r'){
+   row.push(field);
+   field='';
+   if(row.some(v=>v!==''))rows.push(row);
+   row=[];
+   if(c==='\r'&&next==='\n')i++;
+  }else{
+   field+=c;
+  }
+ }
+
+ row.push(field);
+ if(row.some(v=>v!==''))rows.push(row);
+ if(!rows.length)return[];
+
+ const headers=rows.shift().map(h=>h.trim().toLowerCase().replace(/\W+/g,'_'));
+ return rows.map(values=>{
+  const obj={};
+  headers.forEach((h,i)=>obj[h]=values[i]??'');
+  return obj;
+ });
+}
+
+
+/* Ignores accents, punctuation, spaces and Jr/Sr/II/III/IV. */
+const noSuffix=s=>String(s??'').replace(/\b(jr|sr|ii|iii|iv)\b\.?/gi,'').trim();
+const clean=s=>noSuffix(s).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'');
+function nameParts(o){
+ let first=o.first_name,last=o.last_name,middle=o.middle_initial||o.middle_init;
+ if(!first||!last){
+  const full=noSuffix(o.full_name);
+  let words;
+  if(full.includes(',')){
+   const [l,g=''] =full.split(',');
+   words=g.trim().split(/\s+/);last=l;first=words[0];middle=middle||words[1];
+  }else{
+   words=full.split(/\s+/);first=words[0];last=words.length>1?words[words.length-1]:'';
+   middle=middle||(words.length>2?words[1]:'');
+  }
+ }
+ return {first:clean(first),last:clean(last),middle:clean(middle).charAt(0)};
+}
+function day(v){
+ const s=String(v??'').trim(),iso=s.match(/^\d{4}-\d{2}-\d{2}/);
+ if(iso)return iso[0];
+ const d=new Date(s);
+ return s&&!isNaN(d)?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+}
+const num=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0;
+function match(officer,index){
+ const n=nameParts(officer);
+ if(!n.first||!n.last)return {why:'Name could not be read'};
+ const same=index.get(n.first+'|'+n.last);
+ if(!same)return {why:'Name not in this payroll year'};
+ let c=same.filter(x=>!(n.middle&&x.middle&&n.middle!==x.middle));
+ if(!c.length)return {why:'Middle initial differs'};
+ const date=day(officer.appointment_date||officer.appointmentdate);
+ const dated=c.filter(x=>date&&x.start===date);
+ if(dated.length)c=dated;
+ return c.length===1?{pay:c[0].row}:{why:'Several payroll records share this name'};
+}
+const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+
+let officers=[],records=[],byId=new Map(),auto=[],year=0,overrides={};
+try{overrides=JSON.parse(localStorage.getItem('overrides'))||{};}catch(e){}
+
+const fullName=o=>o.full_name||[o.first_name,o.middle_initial,o.last_name].filter(Boolean).join(' ')||'Unnamed officer';
+const officerKey=o=>o.taxid||o.tax_id||[fullName(o),o.appointment_date||o.appointmentdate,o.command].join('|');
+const recordId=p=>[clean(p.first_name),clean(p.last_name),clean(p.mid_init),day(p.agency_start_date),num(p.base_salary),num(p.regular_gross_paid),num(p.total_ot_paid)].join('|');
+const personId=p=>[clean(p.first_name),clean(p.last_name),clean(p.mid_init),day(p.agency_start_date)].join('|');
+function method(i,pay){
+ if(!pay)return whyFor(i);
+ if(overrides[officerKey(officers[i])]!==undefined)return 'manual';
+ const date=day(officers[i].appointment_date||officers[i].appointmentdate);
+ return date&&date===day(pay.agency_start_date)?'name and start date':'name only - check';
+}
+const total=p=>num(p.regular_gross_paid)+num(p.total_ot_paid)+num(p.total_other_pay);
+const describe=p=>[p.first_name,p.mid_init,p.last_name].filter(Boolean).join(' ')+' | started '+(day(p.agency_start_date)||'?')+(p.title_description?' | '+p.title_description:'')+(p.work_location_borough?' | '+p.work_location_borough:'')+' | base $'+num(p.base_salary).toLocaleString()+' | total $'+Math.round(total(p)).toLocaleString();
+
+/* Manual choice wins. An empty string means "show no pay". */
+function payFor(i){
+ const id=overrides[officerKey(officers[i])];
+ if(id===undefined)return auto[i].pay;
+ return byId.get(id);
+}
+function store(){
+ try{localStorage.setItem('overrides',JSON.stringify(overrides));}catch(e){}
+ $('dl').hidden=true;
+}
+function summary(){
+ const reasons={};let matched=0;
+ officers.forEach((o,i)=>{
+  if(payFor(i))matched++;
+  else{const why=whyFor(i);reasons[why]=(reasons[why]||0)+1;}
+ });
+ $('out').textContent='Fiscal year '+year+'\n'+matched+' of '+officers.length+' matched\n'+Object.keys(overrides).length+' manual choices saved\n'+officers.filter(o=>!(o.taxid||o.tax_id)).length+' officers have no tax ID\n\n'+Object.entries(reasons).map(([k,v])=>v+': '+k).join('\n');
+}
+function whyFor(i){
+ const id=overrides[officerKey(officers[i])];
+ if(id==='')return 'Removed by you';
+ if(id!==undefined)return 'Saved choice not found in this payroll';
+ return auto[i].why;
+}
+function add(parent,tag,text,click){
+ const e=document.createElement(tag);
+ if(text)e.textContent=text;
+ if(click){e.type='button';e.onclick=click;}
+ parent.append(e);return e;
+}
+function choose(i,value){
+ const key=officerKey(officers[i]);
+ if(value===null)delete overrides[key];else overrides[key]=value;
+ store();summary();show();
+}
+function picker(card,i){
+ if(card.querySelector('input'))return;
+ const input=add(card,'input');input.type='search';input.placeholder='Search payroll by name';
+ const n=nameParts(officers[i]);input.value=n.last;
+ const results=add(card,'div');
+ const search=()=>{
+  results.replaceChildren();
+  const words=input.value.trim().split(/\s+/).map(clean).filter(Boolean);
+  if(!words.length)return;
+  const found=records.filter(r=>words.every(w=>r.text.includes(w)));
+  found.sort((a,b)=>(clean(b.row.first_name)===n.first)-(clean(a.row.first_name)===n.first));
+  add(results,'p',found.length+' records'+(found.length>25?', showing 25. Add a first name to narrow.':''));
+  found.slice(0,25).forEach(r=>add(results,'button',describe(r.row),()=>choose(i,r.id)));
+ };
+ input.oninput=search;search();
+}
+function show(){
+ const q=$('find').value.trim().toLowerCase(),list=$('list');
+ list.replaceChildren();
+ let count=0;
+ for(let i=0;i<officers.length;i++){
+  const o=officers[i],pay=payFor(i);
+  if($('only').checked&&pay)continue;
+  if(q&&!(fullName(o)+' '+o.command+' '+officerKey(o)).toLowerCase().includes(q))continue;
+  if(++count>30)continue;
+  const card=add(list,'div');card.className='card';
+  add(card,'strong',fullName(o));
+  add(card,'div',[o.rank,o.command,'appointed '+(day(o.appointment_date||o.appointmentdate)||'?')].filter(Boolean).join(' | '));
+  add(card,'div',pay?'Matched: '+describe(pay):whyFor(i));
+  add(card,'button','Choose pay record',()=>picker(card,i));
+  if(pay)add(card,'button','Remove match',()=>choose(i,''));
+  if(overrides[officerKey(o)]!==undefined)add(card,'button','Use automatic',()=>choose(i,null));
+ }
+ add(list,'p',count+' officers'+(count>30?', showing 30. Search to find others.':''));
+}
+
+async function read(file,name){
+ if(file)return file.text();
+ const r=await fetch('./'+name,{cache:'no-store'});
+ if(!r.ok)throw new Error(name+' was not found on the website. Choose the file instead.');
+ return r.text();
+}
+/* Choices uploaded to the site apply everywhere; newer ones on this device win. */
+const siteChoices=(async()=>{
+ try{
+  const r=await fetch('./overrides.json',{cache:'no-store'});
+  if(r.ok)overrides={...await r.json(),...overrides};
+ }catch(e){}
+})();
+
+$('go').onclick=async()=>{
+ try{
+  const [of,pf]=[$('o').files[0],$('p').files[0]];
+  $('out').textContent='Working...';$('dl').hidden=true;
+  await siteChoices;
+  officers=parseCSV(await read(of,'officers.csv'));
+  const police=parseCSV(await read(pf,'payroll.csv')).filter(p=>/police department/i.test(p.agency_name));
+  year=police.reduce((m,p)=>Math.max(m,num(p.fiscal_year)),0);
+  if(!officers.length||!year)throw new Error('Could not read officers or police payroll rows.');
+  const index=new Map();records=[];byId=new Map();
+  for(const row of police){
+   if(num(row.fiscal_year)!==year)continue;
+   const key=clean(row.first_name)+'|'+clean(row.last_name);
+   if(!index.has(key))index.set(key,[]);
+   index.get(key).push({row,middle:clean(row.mid_init).charAt(0),start:day(row.agency_start_date)});
+  }
+  const current=police.filter(p=>num(p.fiscal_year)===year),seen={};
+  for(const p of current)seen[personId(p)]=(seen[personId(p)]||0)+1;
+  for(const row of current){
+   const full=recordId(row),id=seen[personId(row)]>1?full:personId(row);
+   byId.set(id,row);byId.set(full,row);
+   records.push({row,id,text:clean(row.first_name)+' '+clean(row.last_name)});
+  }
+  auto=officers.map(o=>match(o,index));
+  $('tools').hidden=false;summary();show();
+ }catch(e){$('out').textContent='Error: '+e.message;}
+};
+$('find').oninput=show;
+$('only').onchange=show;
+$('load').onchange=async()=>{
+ try{
+  Object.assign(overrides,JSON.parse(await $('load').files[0].text()));
+  store();summary();show();
+ }catch(e){$('out').textContent='Could not read that overrides file.';}
+};
+$('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(overrides,null,1)],{type:'application/json'}));
+ a.download='overrides.json';document.body.append(a);a.click();a.remove();
+};
+$('make').onclick=async()=>{
+ try{
+  const groups={rank:new Map(),command:new Map()},missed=[['name','rank','command','reason']],links=[['taxid','officer_name','payroll_name','payroll_start_date','total_pay','how_matched']];
+  officers.forEach((o,i)=>{
+   const name=fullName(o),pay=payFor(i);
+   links.push([o.taxid||o.tax_id||'',name,pay?[pay.first_name,pay.mid_init,pay.last_name].filter(Boolean).join(' '):'',pay?day(pay.agency_start_date):'',pay?total(pay).toFixed(2):'',method(i,pay)]);
+   if(!pay)missed.push([name,o.rank,o.command,whyFor(i)]);
+   const money=pay?[total(pay),num(pay.base_salary),num(pay.regular_gross_paid),num(pay.ot_hours),num(pay.total_ot_paid),num(pay.total_other_pay)]:Array(6).fill(null);
+   const row=[name,...money,o.taxid||o.tax_id||''];
+   for(const type in groups){
+    const label=String(o[type]||'').trim(),key=label.toLowerCase();
+    if(!key)continue;
+    if(!groups[type].has(key))groups[type].set(key,{name:label,rows:[]});
+    groups[type].get(key).rows.push(row);
+   }
+  });
+  const zip=new JSZip(),folder=zip.folder('data'),index={year};
+  for(const type in groups){
+   index[type]=[...groups[type].values()].sort((a,b)=>a.name.localeCompare(b.name)).map((g,i)=>{
+    const file=type+'-'+i+'.json';
+    folder.file(file,JSON.stringify(g.rows));
+    return {name:g.name,count:g.rows.length,file};
+   });
+  }
+  folder.file('index.json',JSON.stringify(index));
+  zip.file('taxid_links.csv',links.map(r=>r.map(quote).join(',')).join('\n'));
+  zip.file('unmatched.csv',missed.map(r=>r.map(quote).join(',')).join('\n'));
+  $('dl').href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));
+  $('dl').hidden=false;
+ }catch(e){$('out').textContent='Error: '+e.message;}
+};
+</script></body></html>
