@@ -1,11 +1,11 @@
-
+```html
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
-<!-- BLUE LEDGER BUILD: v1.2.3 | LAST UPDATED: January 1, 2027 -->
+<!-- BLUE LEDGER BUILD: v1.2.4 | LAST UPDATED: January 2, 2027 -->
 
 <style>
 :root{
@@ -118,77 +118,10 @@ p{
  color:var(--mute);
  margin:4px 0 12px;
 }
-.section{
- margin-top:26px;
-}
-.section-heading{
- display:flex;
- align-items:center;
- justify-content:space-between;
- gap:10px;
- border-bottom:2px solid var(--line);
- padding-bottom:8px;
- margin-bottom:10px;
-}
-.section-heading h2{
- font-size:1.15rem;
-}
-.section-heading small{
- color:var(--mute);
- font-size:.8rem;
-}
-ol{
- list-style:none;
- padding:0;
- margin:0;
-}
-.ranking-list li{
- background:var(--card);
- border-bottom:1px solid var(--line);
- padding:12px;
-}
-.ranking-name{
- display:flex;
- align-items:flex-start;
- gap:9px;
-}
-.rank-number{
- color:var(--blue);
- font-weight:800;
- min-width:24px;
-}
-.ranking-name a{
- font-weight:700;
- text-decoration:none;
-}
-.ranking-name a:hover{text-decoration:underline}
-.ranking-name strong{font-weight:700}
-small{
- color:var(--mute);
-}
-dl{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:4px 16px;
- margin:8px 0 0;
- font-variant-numeric:tabular-nums;
-}
-dl div{
- display:flex;
- justify-content:space-between;
- gap:8px;
-}
-dt{color:var(--mute)}
-dd{margin:0;text-align:right}
-.key{
- font-weight:700;
- color:var(--blue);
-}
 .status{
  color:var(--mute);
  font-size:.9rem;
 }
-
 .pay-year-tabs{
  display:flex;
  flex-wrap:wrap;
@@ -211,12 +144,6 @@ dd{margin:0;text-align:right}
  border-color:var(--blue);
 }
 .pay-year-panel[hidden]{display:none}
-
-.dashboard-grid{
- display:grid;
- grid-template-columns:1fr;
- gap:4px;
-}
 .profile-result{
  background:var(--card);
  border-bottom:1px solid var(--line);
@@ -283,7 +210,6 @@ summary{
  font-weight:700;
 }
 @media(max-width:480px){
- dl{grid-template-columns:1fr}
  form{flex-wrap:wrap}
  form input{width:100%;flex-basis:100%}
 }
@@ -294,8 +220,8 @@ summary{
 <main>
 
 <div class="build-info" aria-label="Page build information">
- <span><strong>Build:</strong> v1.2.3</span>
- <span><strong>Last updated:</strong> January 1, 2027</span>
+ <span><strong>Build:</strong> v1.2.4</span>
+ <span><strong>Last updated:</strong> January 2, 2027</span>
 </div>
 
 <a class="brand" href="./index.html">Blue Ledger</a>
@@ -426,7 +352,6 @@ const num=v=>{
 
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
 const fmt=v=>Number(v||0).toLocaleString('en-US');
-const sql=s=>String(s||'').toUpperCase().trim();
 
 function table(rows,hideHeaders=false){
  if(!rows.length)return'<p>No records in this source.</p>';
@@ -448,250 +373,6 @@ function table(rows,hideHeaders=false){
    `<td>${cell(r[c])}</td>`
   ).join('')+'</tr>').join('')+
  '</table></div>';
-}
-
-function row(label,value,key){
- const d=document.createElement('div');
- if(key)d.className='key';
-
- const t=document.createElement('dt');
- const v=document.createElement('dd');
-
- t.textContent=label;
- v.textContent=value;
-
- d.append(t,v);
- return d;
-}
-
-function findOfficer(payroll,officers){
- const matches=officers.filter(o=>
-  sql(o.first_name)===sql(payroll.first_name)&&
-  sql(o.last_name)===sql(payroll.last_name)&&
-  day(o.appointment_date)===day(payroll.agency_start_date)
- );
-
- if(matches.length===1)return matches[0];
-
- const nameMatches=officers.filter(o=>
-  sql(o.first_name)===sql(payroll.first_name)&&
-  sql(o.last_name)===sql(payroll.last_name)
- );
-
- if(matches.length===0&&nameMatches.length===1)return nameMatches[0];
-
- return null;
-}
-
-function profileLink(o,label){
- if(!o||!officerTaxId(o))return`<strong>${esc(label)}</strong>`;
- const linkedId=o.taxid??o.tax_id??o.assigned_taxid??o.assigned_tax_id;
- return`<a href="#o=${encodeURIComponent(linkedId)}">${esc(label)}</a>`;
-}
-
-function rankingCard(position,title,subtitle,details,link){
- const li=document.createElement('li');
- const heading=document.createElement('div');
- heading.className='ranking-name';
-
- const number=document.createElement('span');
- number.className='rank-number';
- number.textContent=position+'.';
-
- const name=document.createElement('div');
- name.innerHTML=link||`<strong>${esc(title)}</strong>`;
-
- const sub=document.createElement('small');
- sub.textContent=subtitle||'';
-
- name.appendChild(document.createElement('br'));
- name.appendChild(sub);
-
- heading.append(number,name);
- li.appendChild(heading);
-
- const dl=document.createElement('dl');
- details.forEach(d=>dl.appendChild(row(d[0],d[1],d[2])));
- li.appendChild(dl);
-
- return li;
-}
-
-function renderRanking(id,records,makeCard){
- const list=document.getElementById(id);
- list.replaceChildren();
-
- records.slice(0,10).forEach((record,i)=>{
-  list.appendChild(makeCard(record,i+1));
- });
-
- if(!records.length){
-  const li=document.createElement('li');
-  li.textContent='No ranking records found.';
-  list.appendChild(li);
- }
-}
-
-async function dashboard(){
- content.innerHTML=`
-  <div class="status" id="dashboard-status">Loading Blue Ledger rankings...</div>
-
-  <div class="dashboard-grid">
-
-   <section class="section">
-    <div class="section-heading">
-     <h2>Top 10 Overtime Earners</h2>
-     <small id="pay-year">Loading...</small>
-    </div>
-    <ol class="ranking-list" id="top-overtime"></ol>
-   </section>
-
-   <section class="section">
-    <div class="section-heading">
-     <h2>Top 10 Award Earners</h2>
-     <small>Department recognitions</small>
-    </div>
-    <ol class="ranking-list" id="top-awards"></ol>
-   </section>
-
-   <section class="section">
-    <div class="section-heading">
-     <h2>Top 10 Arrests</h2>
-     <small>Arrest totals</small>
-    </div>
-    <ol class="ranking-list" id="top-arrests"></ol>
-   </section>
-
-  </div>
- `;
-
- try{
-  const [officers,payroll]=await Promise.all([
-   get('officers'),
-   get('payroll')
-  ]);
-
-  const validPayroll=payroll.filter(r=>
-   sql(r.agency_name)==='POLICE DEPARTMENT'
-  );
-
-  const years=validPayroll
-   .map(r=>num(r.fiscal_year))
-   .filter(y=>y>0);
-
-  if(!years.length)throw Error('No valid fiscal years found in payroll.csv.');
-
-  const latestYear=Math.max(...years);
-  document.getElementById('pay-year').textContent='FY '+latestYear;
-
-  const currentPayroll=validPayroll.filter(r=>
-   num(r.fiscal_year)===latestYear
-  );
-
-  const payrollGroups=new Map();
-
-  currentPayroll.forEach(r=>{
-   const first=sql(r.first_name);
-   const middle=sql(r.mid_init).replace(/\./g,'');
-   const last=sql(r.last_name);
-   const start=day(r.agency_start_date);
-
-   if(!first||!last||!start)return;
-
-   const key=[first,middle,last,start].join('|');
-
-   if(!payrollGroups.has(key)){
-    payrollGroups.set(key,{
-     first_name:r.first_name,
-     mid_init:r.mid_init,
-     last_name:r.last_name,
-     agency_start_date:r.agency_start_date,
-     base:0,
-     overtime:0,
-     other:0,
-     hours:0,
-     title:r.title_description
-    });
-   }
-
-   const g=payrollGroups.get(key);
-
-   g.base+=num(r.regular_gross_paid);
-   g.overtime+=num(r.total_ot_paid);
-   g.other+=num(r.total_other_pay);
-   g.hours+=num(r.ot_hours);
-  });
-
-  const overtimeRankings=Array.from(payrollGroups.values())
-   .filter(r=>r.overtime>0)
-   .sort((a,b)=>b.overtime-a.overtime)
-   .slice(0,10);
-
-  renderRanking('top-overtime',overtimeRankings,(r,i)=>{
-   const officer=findOfficer(r,officers);
-   const name=[r.first_name,r.mid_init,r.last_name]
-    .filter(Boolean).join(' ');
-
-   return rankingCard(
-    i,
-    name,
-    r.title||'Police Department',
-    [
-     ['Overtime pay',money(r.overtime),true],
-     ['Base pay',money(r.base)],
-     ['Other pay',money(r.other)],
-     ['OT hours',fmt(r.hours)]
-    ],
-    profileLink(officer,name)
-   );
-  });
-
-  const awardRankings=officers
-   .map(o=>({...o,_awardCount:num(o.recognition_count)}))
-   .filter(o=>o._awardCount>0)
-   .sort((a,b)=>b._awardCount-a._awardCount)
-   .slice(0,10);
-
-  renderRanking('top-awards',awardRankings,(o,i)=>{
-   return rankingCard(
-    i,
-    o.full_name,
-    [o.rank,o.command].filter(Boolean).join(' · '),
-    [
-     ['Department recognitions',fmt(o._awardCount),true],
-     ['Shield',o.shield_no||'Not listed']
-    ],
-    profileLink(o,o.full_name)
-   );
-  });
-
-  const arrestRankings=officers
-   .map(o=>({...o,_arrestCount:num(o.arrest_count)}))
-   .filter(o=>o._arrestCount>0)
-   .sort((a,b)=>b._arrestCount-a._arrestCount)
-   .slice(0,10);
-
-  renderRanking('top-arrests',arrestRankings,(o,i)=>{
-   return rankingCard(
-    i,
-    o.full_name,
-    [o.rank,o.command].filter(Boolean).join(' · '),
-    [
-     ['Total arrests',fmt(o._arrestCount),true],
-     ['Shield',o.shield_no||'Not listed']
-    ],
-    profileLink(o,o.full_name)
-   );
-  });
-
-  document.getElementById('dashboard-status').textContent=
-   'Rankings based on the latest available payroll fiscal year and officer profile data.';
-
- }catch(e){
-  const status=document.getElementById('dashboard-status');
-  if(status)status.textContent='Could not load homepage rankings: '+e.message;
-  console.error('Blue Ledger dashboard error:',e);
- }
 }
 
 function selectPayYear(year){
@@ -799,7 +480,7 @@ async function show(){
  const[kind,v='']=location.hash.slice(1).split('=');
 
  if(!v){
-  await dashboard();
+  content.innerHTML='';
   return;
  }
 
@@ -992,3 +673,4 @@ show();
 </script>
 </body>
 </html>
+```
