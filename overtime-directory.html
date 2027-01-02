@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -101,85 +102,312 @@ td a:hover{text-decoration:underline}
 </main>
 
 <script>
+"use strict";
+
 const $=id=>document.getElementById(id);
-const labels=['Officer Name','Total Pay','Base Salary','Regular Gross Paid','OT Hours','Total OT Paid','Total Other Pay'];
-const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
-const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
-const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
-let rows=[],sortColumn=0,direction=1,limit=100;
+
+const labels=[
+ 'Officer Name',
+ 'Total Pay',
+ 'Base Salary',
+ 'Regular Gross Paid',
+ 'OT Hours',
+ 'Total OT Paid',
+ 'Total Other Pay'
+];
+
+const collator=new Intl.Collator(undefined,{
+ numeric:true,
+ sensitivity:'base'
+});
+
+const dollars=new Intl.NumberFormat('en-US',{
+ style:'currency',
+ currency:'USD'
+});
+
+const number=new Intl.NumberFormat('en-US',{
+ maximumFractionDigits:2
+});
+
+let rows=[];
+let allOfficers=[];
+let indexData=null;
+let sortColumn=0;
+let direction=1;
+let limit=100;
 
 async function getJSON(file){
- const r=await fetch('./data/'+file);
- if(!r.ok)throw new Error('data/'+file+' could not be loaded. HTTP '+r.status);
+ const r=await fetch('./data/'+file,{
+  cache:'no-store'
+ });
+
+ if(!r.ok){
+  throw new Error(
+   'data/'+file+' could not be loaded. HTTP '+r.status
+  );
+ }
+
  return r.json();
 }
-function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
-/* Each row: name, total, base, regular, OT hours, OT paid, other, tax ID */
+
+function element(tag,text){
+ const e=document.createElement(tag);
+ if(text!==undefined)e.textContent=text;
+ return e;
+}
+
+/*
+ NEW DATA FORMAT:
+
+ officers.json contains objects:
+ {
+   name,
+   rank,
+   command,
+   taxid,
+   total,
+   base,
+   regular,
+   hours,
+   ot,
+   other
+ }
+
+ Convert those objects into the original table row format:
+ name, total, base, regular, OT hours, OT paid, other, tax ID
+*/
+
+function convertOfficer(officer){
+ return [
+  officer.name || '',
+  officer.total ?? null,
+  officer.base ?? null,
+  officer.regular ?? null,
+  officer.hours ?? null,
+  officer.ot ?? null,
+  officer.other ?? null,
+  officer.taxid || ''
+ ];
+}
+
 function render(){
  const body=document.createDocumentFragment();
+
  for(const row of rows.slice(0,limit)){
   const tr=element('tr');
+
   labels.forEach((_,i)=>{
    const v=row[i];
    const td=element('td');
-   if(i===0&&row[7]){const a=element('a',v);a.href='./index.html#o='+encodeURIComponent(row[7]);td.append(a);}
-   else td.textContent=v===null?'—':i===0?v:i===4?number.format(v):dollars.format(v);
+
+   if(i===0&&row[7]){
+    const a=element('a',v);
+    a.href='./index.html#o='+encodeURIComponent(row[7]);
+    td.append(a);
+   }else{
+    td.textContent=
+     v===null?'—':
+     i===0?v:
+     i===4?number.format(v):
+     dollars.format(v);
+   }
+
    tr.append(td);
   });
+
   body.append(tr);
  }
+
  $('officer-table').replaceChildren(body);
  $('more').hidden=limit>=rows.length;
- document.querySelectorAll('.sort-indicator').forEach((s,i)=>s.textContent=i===sortColumn?(direction===1?'▲':'▼'):'');
+
+ document.querySelectorAll('.sort-indicator').forEach((s,i)=>{
+  s.textContent=
+   i===sortColumn?
+   (direction===1?'▲':'▼'):'';
+ });
 }
+
 function sort(){
  const i=sortColumn;
+
  rows.sort((a,b)=>{
-  if(a[i]===null||b[i]===null)return (a[i]===null)-(b[i]===null);
-  return (i?a[i]-b[i]:collator.compare(a[i],b[i]))*direction;
+  if(a[i]===null||b[i]===null){
+   return (a[i]===null)-(b[i]===null);
+  }
+
+  return (
+   (i?a[i]-b[i]:collator.compare(a[i],b[i]))*
+   direction
+  );
  });
 }
+
 function headers(){
+ $('table-headers').replaceChildren();
+
  labels.forEach((label,i)=>{
-  const th=element('th'),button=element('button',label),mark=element('span');
-  button.type='button';mark.className='sort-indicator';button.append(mark);
-  button.onclick=()=>{direction=sortColumn===i?-direction:1;sortColumn=i;limit=100;sort();render();};
-  th.append(button);$('table-headers').append(th);
+  const th=element('th');
+  const button=element('button',label);
+  const mark=element('span');
+
+  button.type='button';
+  mark.className='sort-indicator';
+  button.append(mark);
+
+  button.onclick=()=>{
+   direction=sortColumn===i?-direction:1;
+   sortColumn=i;
+   limit=100;
+   sort();
+   render();
+  };
+
+  th.append(button);
+  $('table-headers').append(th);
  });
 }
+
 function list(items,type,target){
  const f=document.createDocumentFragment();
+
  for(const c of items){
-  const li=element('li'),a=element('a'),count=element('span',c.count+' ›');
-  a.href='./overtime-directory.html?'+new URLSearchParams({by:type,value:c.name});
-  count.className='arrow';a.append(element('span',c.name),count);li.append(a);f.append(li);
+  const li=element('li');
+  const a=element('a');
+  const count=element('span',c.count+' ›');
+
+  a.href='./overtime-directory.html?'+
+   new URLSearchParams({
+    by:type,
+    value:c.name
+   });
+
+  count.className='arrow';
+
+  a.append(
+   element('span',c.name),
+   count
+  );
+
+  li.append(a);
+  f.append(li);
  }
+
  $(target).replaceChildren(f);
 }
-$('more').onclick=()=>{limit+=100;render();};
+
+function showResults(type,value){
+ const category=value.toLowerCase();
+
+ // Filter the shared officers.json file instead of loading
+ // a separate JSON file for each rank or command.
+ const filtered=allOfficers.filter(officer=>{
+  const field=String(officer[type]||'').toLowerCase();
+  return field===category;
+ });
+
+ if(!filtered.length){
+  throw new Error('No officers were found for this '+type+'.');
+ }
+
+ rows=filtered.map(convertOfficer);
+
+ const entry=indexData[type].find(
+  c=>c.name.toLowerCase()===category
+ );
+
+ $('results-title').textContent=entry?entry.name:value;
+
+ $('results-description').textContent=
+  type==='rank'?
+  'Officers by rank':
+  'Officers assigned to command';
+
+ $('results-count').textContent=
+  filtered.length.toLocaleString()+' officers';
+
+ const matched=filtered.filter(
+  officer=>officer.total!==null
+ ).length;
+
+ $('payroll-notice').textContent=
+  'Payroll fiscal year: '+indexData.year+
+  ' | '+matched.toLocaleString()+
+  ' officers matched to payroll | '+
+  (filtered.length-matched).toLocaleString()+
+  ' without a confirmed match';
+
+ sortColumn=0;
+ direction=1;
+ limit=100;
+
+ headers();
+ sort();
+ render();
+
+ $('directory-view').hidden=true;
+ $('results-view').hidden=false;
+}
+
+$('more').onclick=()=>{
+ limit+=100;
+ render();
+};
+
 async function start(){
  try{
-  const index=await getJSON('index.json');
-  const q=new URLSearchParams(location.search),type=q.get('by'),value=q.get('value');
-  if((type==='rank'||type==='command')&&value!==null){
-   const entry=index[type].find(c=>c.name.toLowerCase()===value.toLowerCase());
-   if(!entry)throw new Error('That '+type+' was not found.');
-   rows=await getJSON(entry.file);
-   $('results-title').textContent=entry.name;
-   $('results-description').textContent=type==='rank'?'Officers by rank':'Officers assigned to command';
-   $('results-count').textContent=rows.length+' officers';
-   const matched=rows.filter(r=>r[1]!==null).length;
-   $('payroll-notice').textContent='Payroll fiscal year: '+index.year+' | '+matched+' officers matched to payroll | '+(rows.length-matched)+' without a confirmed match';
-   headers();sort();render();$('results-view').hidden=false;
+  // Load the category index.
+  indexData=await getJSON('index.json');
+
+  if(
+   !indexData||
+   !Array.isArray(indexData.rank)||
+   !Array.isArray(indexData.command)
+  ){
+   throw new Error('index.json has an invalid format.');
+  }
+
+  const q=new URLSearchParams(location.search);
+  const type=q.get('by');
+  const value=q.get('value');
+
+  if(
+   (type==='rank'||type==='command')&&
+   value!==null
+  ){
+   // Load the shared officer file.
+   allOfficers=await getJSON('officers.json');
+
+   if(!Array.isArray(allOfficers)){
+    throw new Error('officers.json must contain an array of officers.');
+   }
+
+   showResults(type,value);
+
   }else{
-   list(index.rank,'rank','rank-list');list(index.command,'command','command-list');
-   $('rank-count').textContent=index.rank.length+' ranks';
-   $('command-count').textContent=index.command.length+' commands';
+   // Only load the small index file on the main directory page.
+   list(indexData.rank,'rank','rank-list');
+   list(indexData.command,'command','command-list');
+
+   $('rank-count').textContent=
+    indexData.rank.length+' ranks';
+
+   $('command-count').textContent=
+    indexData.command.length+' commands';
+
    $('directory-view').hidden=false;
   }
+
   $('status').hidden=true;
- }catch(e){$('status').textContent='Unable to load directory: '+e.message;}
+
+ }catch(e){
+  console.error(e);
+  $('status').textContent=
+   'Unable to load directory: '+e.message;
+ }
 }
+
 start();
 </script>
 </body>
