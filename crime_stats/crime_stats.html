@@ -11,7 +11,7 @@
 <!--
 BLUE LEDGER
 Crime Statistics Dashboard
-Build v1.1.0
+Build v1.1.1
 January 2, 2027
 -->
 
@@ -254,7 +254,11 @@ h1 {
 }
 
 .report-card {
+    width: 100%;
+    text-align: left;
+    font-size: inherit;
     background: var(--surface);
+    color: var(--text);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 13px 14px;
@@ -538,6 +542,7 @@ tr.total-row td {
     text-align: center;
     color: var(--muted);
     font-size: 12px;
+    overflow-wrap: anywhere;
 }
 
 footer {
@@ -840,8 +845,29 @@ footer {
    CONFIGURATION
 ========================================= */
 
-const DATA_DIRECTORY = "./crime_stats/files/";
-const MANIFEST_URL = DATA_DIRECTORY + "manifest.json";
+// Explicit GitHub Pages project directory.
+const SITE_BASE = new URL(
+    "/blueledgerprofile/",
+    window.location.origin
+);
+
+// Primary data source: GitHub Pages.
+const DATA_DIRECTORY = new URL(
+    "crime_stats/files/",
+    SITE_BASE
+).href;
+
+// Fallback data source: GitHub repository.
+const RAW_DATA_DIRECTORY =
+    "https://raw.githubusercontent.com/" +
+    "swampmonster163-eng/blueledgerprofile/main/" +
+    "crime_stats/files/";
+
+const MANIFEST_URL =
+    DATA_DIRECTORY + "manifest.json";
+
+const RAW_MANIFEST_URL =
+    RAW_DATA_DIRECTORY + "manifest.json";
 
 let reports = [];
 let activeReport = null;
@@ -994,10 +1020,6 @@ function reportType(name) {
         return "Borough Report";
     }
 
-    if (name === "Central Park Precinct") {
-        return "Precinct Report";
-    }
-
     return "Precinct Report";
 }
 
@@ -1018,60 +1040,104 @@ function precinctSort(a, b) {
 async function initialize() {
     const status = document.getElementById("directoryStatus");
 
-    try {
-        status.textContent = "Loading NYPD crime reports...";
+    const manifestSources = [
+        {
+            name: "GitHub Pages",
+            url: MANIFEST_URL
+        },
+        {
+            name: "GitHub Raw",
+            url: RAW_MANIFEST_URL
+        }
+    ];
 
-        const response = await fetch(
-            MANIFEST_URL + "?v=" + Date.now(),
-            { cache: "no-store" }
-        );
+    let filenames = null;
+    const errors = [];
 
-        if (!response.ok) {
-            throw new Error(
-                "Could not load manifest.json (" +
-                response.status + ")."
+    status.textContent = "Loading NYPD crime reports...";
+
+    for (const source of manifestSources) {
+        try {
+            const response = await fetch(
+                source.url + "?v=" + Date.now(),
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "HTTP " + response.status +
+                    " at " + source.url
+                );
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data)) {
+                throw new Error(
+                    "Manifest is not a JSON array."
+                );
+            }
+
+            filenames = data;
+
+            console.info(
+                "Crime statistics manifest loaded from:",
+                source.name,
+                source.url
+            );
+
+            break;
+
+        } catch (error) {
+            console.error(
+                "Manifest source failed:",
+                source.name,
+                error
+            );
+
+            errors.push(
+                source.name + ": " + error.message
             );
         }
-
-        const filenames = await response.json();
-
-        if (!Array.isArray(filenames)) {
-            throw new Error("The report manifest is not valid.");
-        }
-
-        reports = filenames
-            .filter(name =>
-                typeof name === "string" &&
-                name.toLowerCase().endsWith(".csv")
-            )
-            .map(name => ({
-                name: name.replace(/\.csv$/i, ""),
-                filename: name,
-                url: DATA_DIRECTORY +
-                    encodeURIComponent(name)
-            }));
-
-        reports.sort((a, b) =>
-            a.name.localeCompare(b.name, undefined, {
-                numeric: true,
-                sensitivity: "base"
-            })
-        );
-
-        renderDirectory();
-
-        status.textContent = reports.length
-            ? ""
-            : "No reports were found.";
-
-    } catch (error) {
-        console.error(error);
-
-        status.textContent =
-            "Unable to load reports. Check that manifest.json " +
-            "exists inside crime_stats/files/. " +
-            error.message;
     }
+
+    if (!filenames) {
+        status.textContent =
+            "Unable to load the crime statistics manifest. " +
+            errors.join(" | ");
+
+        return;
+    }
+
+    reports = filenames
+        .filter(name =>
+            typeof name === "string" &&
+            name.toLowerCase().endsWith(".csv")
+        )
+        .map(name => ({
+            name: name.replace(/\.csv$/i, ""),
+            filename: name,
+            url: DATA_DIRECTORY + encodeURIComponent(name),
+            rawUrl: RAW_DATA_DIRECTORY + encodeURIComponent(name)
+        }));
+
+    reports.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, {
+            numeric: true,
+            sensitivity: "base"
+        })
+    );
+
+    renderDirectory();
+
+    status.textContent = reports.length
+        ? ""
+        : "The manifest loaded, but it contains no CSV reports.";
+
+    console.info(
+        "Crime statistics reports loaded:",
+        reports.length
+    );
 }
 
 
@@ -1201,16 +1267,11 @@ function extractReport(rows) {
 
     for (let i = 0; i < rows.length; i++) {
         if (
-            clean(rows[i][2]) === "2026" ||
-            /^\d{4}$/.test(clean(rows[i][2]))
+            /^\d{4}$/.test(clean(rows[i][2])) &&
+            /^\d{4}$/.test(clean(rows[i][3]))
         ) {
-            if (
-                clean(rows[i][3]) === "2025" ||
-                /^\d{4}$/.test(clean(rows[i][3]))
-            ) {
-                yearHeaderIndex = i;
-                break;
-            }
+            yearHeaderIndex = i;
+            break;
         }
     }
 
@@ -1307,16 +1368,43 @@ async function openReport(report) {
     window.scrollTo({ top: 0, behavior: "smooth" });
 
     try {
-        const response = await fetch(
-            report.url + "?v=" + Date.now(),
-            { cache: "no-store" }
-        );
+        let csvText = null;
+        const csvErrors = [];
 
-        if (!response.ok) {
-            throw new Error("Unable to download CSV.");
+        const csvSources = [
+            report.url,
+            report.rawUrl
+        ];
+
+        for (const url of csvSources) {
+            try {
+                const response = await fetch(
+                    url + "?v=" + Date.now(),
+                    { cache: "no-store" }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "HTTP " + response.status + " at " + url
+                    );
+                }
+
+                csvText = await response.text();
+                break;
+
+            } catch (error) {
+                console.error("CSV source failed:", error);
+                csvErrors.push(error.message);
+            }
         }
 
-        const csvText = await response.text();
+        if (csvText === null) {
+            throw new Error(
+                "Unable to download CSV. " +
+                csvErrors.join(" | ")
+            );
+        }
+
         const rows = parseCSV(csvText);
         const data = extractReport(rows);
 
