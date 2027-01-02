@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 # ============================================================
 
 SOURCE_URL = (
-    "https://www.nyc.gov/site/nypd/stats/crime-statistics/"
+    "https://home4.nyc.gov/site/nypd/stats/crime-statistics/"
     "borough-and-precinct-crime-stats.page"
 )
 
