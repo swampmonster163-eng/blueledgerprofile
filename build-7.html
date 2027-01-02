@@ -3,216 +3,123 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger Directory Builder</title>
 <style>
 :root {
   color-scheme: light;
-  --bg: #f3f5f7;
-  --fg: #14233b;
-  --muted: #566176;
-  --line: #cfd6df;
-  --blue: #1f4e8c;
-  --gold: #d39b22;
+  --bg:#f3f5f7;
+  --fg:#14233b;
+  --mut:#566176;
+  --line:#cfd6df;
+  --blue:#1f4e8c;
 }
-* { box-sizing: border-box; }
+* { box-sizing:border-box; }
 body {
-  margin: 0;
-  padding: 24px;
-  background: var(--bg);
-  color: var(--fg);
-  font: 15px/1.5 Arial, sans-serif;
+  margin:0;
+  padding:24px;
+  background:var(--bg);
+  color:var(--fg);
+  font:15px/1.5 Arial,sans-serif;
 }
-main {
-  max-width: 760px;
-  margin: 0 auto;
-}
-h1 { margin-top: 0; }
+main { max-width:760px; margin:auto; }
 .panel {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 18px;
+  background:white;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:20px;
+  margin:18px 0;
 }
-label {
-  display: block;
-  font-weight: 700;
-  margin-bottom: 7px;
+h1 { margin-top:0; }
+label { display:block; font-weight:bold; margin-bottom:8px; }
+select,button {
+  width:100%;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  font:inherit;
 }
-input, select, button {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  font: inherit;
-}
-select { background: white; }
+select { background:white; }
 button {
-  margin-top: 15px;
-  background: var(--blue);
-  color: white;
-  border: 0;
-  font-weight: 700;
-  cursor: pointer;
+  background:var(--blue);
+  color:white;
+  border:0;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:12px;
 }
-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-button:hover:not(:disabled) { filter: brightness(1.1); }
-.muted { color: var(--muted); }
-#status {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.success { color: #187344; }
-.error { color: #b42318; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.muted { color:var(--mut); }
+#status { white-space:pre-wrap; overflow-wrap:anywhere; }
+.success { color:#187344; }
+.error { color:#b42318; }
 </style>
 </head>
 <body>
 <main>
   <h1>Blue Ledger Directory Builder</h1>
   <p class="muted">
-    Build the overtime directory files for one specific fiscal year.
-    The builder creates only two JSON files.
+    Automatically loads the officer and payroll CSV files from the
+    Blue Ledger website.
   </p>
 
   <section class="panel">
-    <label for="folder">1. Select your Blue Ledger project folder</label>
-    <input id="folder" type="file" webkitdirectory multiple>
-    <p class="muted">
-      Select the main project folder containing your nypd and payroll_files folders.
-    </p>
-  </section>
-
-  <section class="panel">
-    <label for="year">2. Select fiscal year</label>
+    <label for="year">Select Fiscal Year</label>
     <select id="year" disabled>
-      <option value="">Select your project folder first</option>
+      <option>Checking available files...</option>
     </select>
-    <p class="muted" id="yearInfo">
-      Available years will appear after selecting your project folder.
-    </p>
+    <p class="muted" id="yearInfo">Loading available fiscal years...</p>
   </section>
 
   <section class="panel">
-    <label>3. Build directory</label>
-    <button id="build" disabled>Build Selected Fiscal Year</button>
-    <p id="status" class="muted">Waiting for project folder.</p>
+    <button id="build" disabled>Build Directory</button>
+    <p id="status" class="muted">Connecting to Blue Ledger files...</p>
   </section>
 </main>
 
 <script>
 "use strict";
 
-const folderInput = document.getElementById("folder");
+/*
+  FILE LOCATIONS
+
+  Officer CSV:
+  ./nypd/officers.csv
+
+  Payroll CSVs:
+  ./payroll_files/2023_MATCHED.csv
+  ./payroll_files/2024_MATCHED.csv
+  ./payroll_files/2025_MATCHED.csv
+
+  Add future years to YEARS below.
+*/
+
+const YEARS = ["2023", "2024", "2025"];
+
 const yearSelect = document.getElementById("year");
 const yearInfo = document.getElementById("yearInfo");
 const buildButton = document.getElementById("build");
 const statusBox = document.getElementById("status");
 
-let selectedFiles = new Map();
+let officerRows = null;
 let availableYears = [];
 
-function normalizePath(path) {
-  return path.replace(/\\/g, "/").replace(/^\/+/, "");
-}
-
-function basename(path) {
-  return path.split("/").pop();
-}
-
-function findFile(path) {
-  return selectedFiles.get(normalizePath(path).toLowerCase());
-}
-
-function setStatus(message, type = "") {
+function status(message, type = "") {
   statusBox.textContent = message;
   statusBox.className = type;
 }
 
-folderInput.addEventListener("change", () => {
-  selectedFiles.clear();
-  availableYears = [];
-  yearSelect.innerHTML = "";
-  yearSelect.disabled = true;
-  buildButton.disabled = true;
+async function fetchCSV(path) {
+  const response = await fetch(path, { cache: "no-store" });
 
-  const files = Array.from(folderInput.files || []);
-
-  if (!files.length) {
-    setStatus("No folder selected.", "error");
-    return;
-  }
-
-  for (const file of files) {
-    const relativePath = normalizePath(file.webkitRelativePath || file.name);
-    const parts = relativePath.split("/");
-    const projectRelativePath = parts.slice(1).join("/");
-
-    if (!projectRelativePath) continue;
-
-    selectedFiles.set(
-      projectRelativePath.toLowerCase(),
-      file
+  if (!response.ok) {
+    throw new Error(
+      "Could not load " + path + " (HTTP " + response.status + ")"
     );
   }
 
-  const officerFile =
-    findFile("nypd/officers.csv") ||
-    findFile("officers.csv");
-
-  if (!officerFile) {
-    setStatus(
-      "Could not find nypd/officers.csv.\n" +
-      "Make sure you selected the main Blue Ledger project folder.",
-      "error"
-    );
-    return;
-  }
-
-  for (const path of selectedFiles.keys()) {
-    const match = path.match(
-      /^payroll_files\/(\d{4})_MATCHED\.csv$/i
-    );
-
-    if (match) availableYears.push(match[1]);
-  }
-
-  availableYears = [...new Set(availableYears)]
-    .sort((a, b) => Number(b) - Number(a));
-
-  if (!availableYears.length) {
-    setStatus(
-      "Found officers.csv, but no matched payroll files.\n" +
-      "Expected files such as payroll_files/2025_MATCHED.csv.",
-      "error"
-    );
-    return;
-  }
-
-  yearSelect.innerHTML = "";
-
-  for (const year of availableYears) {
-    const option = document.createElement("option");
-    option.value = year;
-    option.textContent = "Fiscal Year " + year;
-    yearSelect.appendChild(option);
-  }
-
-  yearSelect.disabled = false;
-  buildButton.disabled = false;
-
-  yearInfo.textContent =
-    "Found fiscal years: " + availableYears.join(", ");
-
-  setStatus(
-    "Project folder loaded successfully.\n" +
-    "Choose a fiscal year and click Build Selected Fiscal Year.",
-    "success"
-  );
-});
+  return parseCSV(await response.text());
+}
 
 function parseCSV(text) {
   const rows = [];
@@ -220,32 +127,34 @@ function parseCSV(text) {
   let field = "";
   let quoted = false;
 
+  text = text.replace(/^\uFEFF/, "");
+
   for (let i = 0; i < text.length; i++) {
-    const char = text[i];
+    const c = text[i];
     const next = text[i + 1];
 
     if (quoted) {
-      if (char === '"' && next === '"') {
+      if (c === '"' && next === '"') {
         field += '"';
         i++;
-      } else if (char === '"') {
+      } else if (c === '"') {
         quoted = false;
       } else {
-        field += char;
+        field += c;
       }
     } else {
-      if (char === '"') {
+      if (c === '"') {
         quoted = true;
-      } else if (char === ",") {
+      } else if (c === ",") {
         row.push(field);
         field = "";
-      } else if (char === "\n") {
+      } else if (c === "\n") {
         row.push(field);
         rows.push(row);
         row = [];
         field = "";
-      } else if (char !== "\r") {
-        field += char;
+      } else if (c !== "\r") {
+        field += c;
       }
     }
   }
@@ -256,11 +165,11 @@ function parseCSV(text) {
   }
 
   return rows.filter(r =>
-    r.some(value => String(value).trim() !== "")
+    r.some(v => String(v).trim() !== "")
   );
 }
 
-function normalizeHeader(value) {
+function normalize(value) {
   return String(value || "")
     .replace(/^\uFEFF/, "")
     .trim()
@@ -268,223 +177,232 @@ function normalizeHeader(value) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function findColumn(headers, aliases) {
-  const normalized = headers.map(normalizeHeader);
+function column(headers, aliases, required = true) {
+  const normalized = headers.map(normalize);
 
   for (const alias of aliases) {
-    const index = normalized.indexOf(normalizeHeader(alias));
+    const index = normalized.indexOf(normalize(alias));
     if (index !== -1) return index;
+  }
+
+  if (required) {
+    throw new Error(
+      "Missing column: " + aliases.join(" / ") +
+      "\nFound columns: " + headers.join(", ")
+    );
   }
 
   return -1;
 }
 
-function getColumn(headers, aliases, required = true) {
-  const index = findColumn(headers, aliases);
-
-  if (index === -1 && required) {
-    throw new Error(
-      "Missing CSV column. Expected one of: " + aliases.join(", ") +
-      "\nAvailable columns: " + headers.join(", ")
-    );
-  }
-
-  return index;
-}
-
-function valueAt(row, index) {
+function val(row, index) {
   return index < 0 ? "" : String(row[index] ?? "").trim();
 }
 
-function cleanTaxId(value) {
+function taxID(value) {
   return String(value || "").replace(/\D/g, "");
 }
 
-function numberValue(value) {
+function num(value) {
   const cleaned = String(value || "")
     .replace(/[$,\s]/g, "")
     .replace(/[()]/g, "");
 
-  if (!cleaned || cleaned === "-") return 0;
+  const result = Number(cleaned);
+  return Number.isFinite(result) ? result : 0;
+}
 
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : 0;
+function round(value) {
+  return Math.round(value * 100) / 100;
 }
 
 function money(value) {
-  return Math.round(numberValue(value) * 100) / 100;
+  return round(num(value));
 }
 
-function formatNumber(value) {
-  return Math.round(numberValue(value) * 100) / 100;
-}
-
-function getOfficerHeaders(headers) {
+function officerColumns(headers) {
   return {
-    taxid: getColumn(headers, ["taxid", "tax id", "employee tax id"]),
-    name: getColumn(headers, ["name", "officer name", "full name"], false),
-    first: getColumn(headers, ["first", "first name", "firstname"], false),
-    last: getColumn(headers, ["last", "last name", "lastname"], false),
-    rank: getColumn(headers, ["rank", "title", "job title"]),
-    command: getColumn(headers, ["command", "agency", "precinct", "unit"]),
-    shield: getColumn(headers, ["shield", "shield number", "badge", "badge number"], false),
-    profileId: getColumn(headers, ["profile_id", "profile id", "id"], false)
+    taxid: column(headers, ["taxid", "tax id", "employee tax id"]),
+    name: column(headers, ["name", "officer name", "full name"], false),
+    first: column(headers, ["first", "first name", "firstname"], false),
+    last: column(headers, ["last", "last name", "lastname"], false),
+    rank: column(headers, ["rank", "title", "job title"]),
+    command: column(headers, ["command", "agency", "precinct", "unit"]),
+    shield: column(headers, ["shield", "shield number", "badge", "badge number"], false),
+    profile: column(headers, ["profile_id", "profile id"], false)
   };
 }
 
-function getPayrollHeaders(headers) {
+function payrollColumns(headers) {
   return {
-    taxid: getColumn(headers, ["taxid", "tax id", "employee tax id"]),
-    name: getColumn(headers, ["name", "employee name", "full name"], false),
-    first: getColumn(headers, ["first", "first name", "firstname"], false),
-    last: getColumn(headers, ["last", "last name", "lastname"], false),
-    total: getColumn(headers, ["total gross paid", "total gross", "total pay", "total"]),
-    base: getColumn(headers, ["base salary", "base"]),
-    regular: getColumn(headers, ["regular gross paid", "regular gross", "regular"]),
-    hours: getColumn(headers, ["ot hours", "overtime hours", "overtime hrs"]),
-    ot: getColumn(headers, ["total ot paid", "ot paid", "overtime paid", "overtime pay"]),
-    other: getColumn(headers, ["total other pay", "other pay", "other"])
+    taxid: column(headers, ["taxid", "tax id", "employee tax id"]),
+    first: column(headers, ["first", "first name", "firstname"], false),
+    last: column(headers, ["last", "last name", "lastname"], false),
+    name: column(headers, ["name", "employee name", "full name"], false),
+    base: column(headers, ["base salary", "base"]),
+    regular: column(headers, ["regular gross paid", "regular gross", "regular"]),
+    hours: column(headers, ["ot hours", "overtime hours", "overtime hrs"]),
+    ot: column(headers, ["total ot paid", "ot paid", "overtime paid", "overtime pay"]),
+    other: column(headers, ["total other pay", "other pay", "other"])
   };
 }
 
-function getOfficerName(row, columns) {
-  const full = valueAt(row, columns.name);
+function getName(row, cols) {
+  const full = val(row, cols.name);
   if (full) return full;
 
-  const first = valueAt(row, columns.first);
-  const last = valueAt(row, columns.last);
-
-  return [first, last].filter(Boolean).join(" ").trim();
+  return [
+    val(row, cols.first),
+    val(row, cols.last)
+  ].filter(Boolean).join(" ").trim();
 }
 
-function getPayrollName(row, columns) {
-  const full = valueAt(row, columns.name);
-  if (full) return full;
+async function initialize() {
+  try {
+    // Load the officer file automatically.
+    officerRows = await fetchCSV("./nypd/officers.csv");
 
-  const first = valueAt(row, columns.first);
-  const last = valueAt(row, columns.last);
+    if (officerRows.length < 2) {
+      throw new Error("The officers CSV contains no officer records.");
+    }
 
-  return [first, last].filter(Boolean).join(" ").trim();
-}
+    // Check which fiscal-year payroll files actually exist.
+    const checks = await Promise.all(
+      YEARS.map(async year => {
+        try {
+          const response = await fetch(
+            "./payroll_files/" + year + "_MATCHED.csv",
+            { method: "HEAD", cache: "no-store" }
+          );
+          return response.ok ? year : null;
+        } catch {
+          return null;
+        }
+      })
+    );
 
-async function readCSV(file) {
-  return parseCSV(await file.text());
+    availableYears = checks.filter(Boolean);
+
+    if (!availableYears.length) {
+      throw new Error(
+        "The officer file loaded, but no payroll files were found.\n" +
+        "Expected files in payroll_files/ named like 2025_MATCHED.csv."
+      );
+    }
+
+    yearSelect.innerHTML = "";
+
+    for (const year of availableYears) {
+      const option = document.createElement("option");
+      option.value = year;
+      option.textContent = "Fiscal Year " + year;
+      yearSelect.appendChild(option);
+    }
+
+    yearSelect.disabled = false;
+    buildButton.disabled = false;
+
+    yearInfo.textContent =
+      "Available fiscal years: " + availableYears.join(", ");
+
+    status(
+      "Connected successfully.\n" +
+      "Officer records loaded: " + (officerRows.length - 1) + "\n" +
+      "Select a fiscal year to build its directory.",
+      "success"
+    );
+
+  } catch (error) {
+    status(
+      "Unable to load files:\n" + error.message +
+      "\n\nMake sure this builder is opened through your published " +
+      "GitHub Pages website and that the CSV paths are correct.",
+      "error"
+    );
+  }
 }
 
 async function buildDirectory() {
   const year = yearSelect.value;
 
-  if (!year) {
-    setStatus("Please select a fiscal year.", "error");
-    return;
-  }
-
-  const officerFile =
-    findFile("nypd/officers.csv") ||
-    findFile("officers.csv");
-
-  const payrollFile = findFile(
-    "payroll_files/" + year + "_MATCHED.csv"
-  );
-
-  if (!officerFile || !payrollFile) {
-    setStatus(
-      "Could not locate the required CSV files for fiscal year " + year + ".",
-      "error"
-    );
-    return;
-  }
+  if (!year) return;
 
   buildButton.disabled = true;
-  setStatus("Reading fiscal year " + year + " data...");
+  status("Loading fiscal year " + year + " payroll data...");
 
   try {
-    const [officerRows, payrollRows] = await Promise.all([
-      readCSV(officerFile),
-      readCSV(payrollFile)
-    ]);
-
-    if (officerRows.length < 2) {
-      throw new Error("The officers CSV has no officer records.");
-    }
+    // Fetch only the selected fiscal year's payroll file.
+    const payrollRows = await fetchCSV(
+      "./payroll_files/" + year + "_MATCHED.csv"
+    );
 
     if (payrollRows.length < 2) {
-      throw new Error("The selected payroll CSV has no payroll records.");
+      throw new Error("The selected payroll file contains no records.");
     }
 
-    const officerColumns = getOfficerHeaders(officerRows[0]);
-    const payrollColumns = getPayrollHeaders(payrollRows[0]);
+    const oc = officerColumns(officerRows[0]);
+    const pc = payrollColumns(payrollRows[0]);
 
-    // Build payroll lookup using Tax ID only.
-    const payrollByTaxId = new Map();
+    // Tax ID is the sole payroll matching key.
+    const payrollByTaxID = new Map();
 
     for (const row of payrollRows.slice(1)) {
-      const taxid = cleanTaxId(valueAt(row, payrollColumns.taxid));
+      const id = taxID(val(row, pc.taxid));
+      if (!id) continue;
 
-      if (!taxid) continue;
+      const regular = money(val(row, pc.regular));
+      const ot = money(val(row, pc.ot));
+      const other = money(val(row, pc.other));
 
-      payrollByTaxId.set(taxid, {
-        total: money(valueAt(row, payrollColumns.total)),
-        base: money(valueAt(row, payrollColumns.base)),
-        regular: money(valueAt(row, payrollColumns.regular)),
-        hours: formatNumber(valueAt(row, payrollColumns.hours)),
-        ot: money(valueAt(row, payrollColumns.ot)),
-        other: money(valueAt(row, payrollColumns.other))
+      payrollByTaxID.set(id, {
+        total: round(regular + ot + other),
+        base: money(val(row, pc.base)),
+        regular,
+        hours: round(num(val(row, pc.hours))),
+        ot,
+        other
       });
     }
 
     const officers = [];
-    const rankCounts = new Map();
-    const commandCounts = new Map();
+    const ranks = new Map();
+    const commands = new Map();
 
     for (const row of officerRows.slice(1)) {
-      const taxid = cleanTaxId(valueAt(row, officerColumns.taxid));
-      const name = getOfficerName(row, officerColumns);
-      const rank = valueAt(row, officerColumns.rank);
-      const command = valueAt(row, officerColumns.command);
-      const shield = valueAt(row, officerColumns.shield);
-      const profileId = valueAt(row, officerColumns.profileId);
+      const id = taxID(val(row, oc.taxid));
+      const name = getName(row, oc);
+      const rank = val(row, oc.rank);
+      const command = val(row, oc.command);
 
       if (!name) continue;
 
-      // Payroll details populate only when the officer has a linked Tax ID
-      // and that Tax ID exists in the selected year's matched payroll file.
-      const payroll = taxid
-        ? payrollByTaxId.get(taxid)
-        : null;
+      const payroll = id ? payrollByTaxID.get(id) : null;
 
-      const record = {
+      officers.push({
         name,
         rank,
         command,
-        shield,
-        profile_id: profileId,
-        taxid: taxid || "",
+        shield: val(row, oc.shield),
+        profile_id: val(row, oc.profile),
+        taxid: id,
         total: payroll ? payroll.total : null,
         base: payroll ? payroll.base : null,
         regular: payroll ? payroll.regular : null,
         hours: payroll ? payroll.hours : null,
         ot: payroll ? payroll.ot : null,
         other: payroll ? payroll.other : null
-      };
+      });
 
-      officers.push(record);
-
-      if (rank) {
-        rankCounts.set(rank, (rankCounts.get(rank) || 0) + 1);
-      }
-
-      if (command) {
-        commandCounts.set(command, (commandCounts.get(command) || 0) + 1);
-      }
+      if (rank) ranks.set(rank, (ranks.get(rank) || 0) + 1);
+      if (command) commands.set(command, (commands.get(command) || 0) + 1);
     }
 
     const indexData = {
       year,
-      rank: [...rankCounts.entries()]
+      rank: [...ranks.entries()]
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      command: [...commandCounts.entries()]
+      command: [...commands.entries()]
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name))
     };
@@ -492,27 +410,23 @@ async function buildDirectory() {
     downloadJSON(indexData, "index.json");
     downloadJSON(officers, "officers.json");
 
-    const matchedCount = officers.filter(o => o.total !== null).length;
-    const unmatchedCount = officers.length - matchedCount;
+    const matched = officers.filter(o => o.total !== null).length;
 
-    setStatus(
-      "Successfully built fiscal year " + year + "!\n\n" +
+    status(
+      "Successfully built Fiscal Year " + year + "!\n\n" +
       "Officers: " + officers.length.toLocaleString() + "\n" +
-      "Matched to payroll: " + matchedCount.toLocaleString() + "\n" +
-      "Without matching payroll: " + unmatchedCount.toLocaleString() + "\n\n" +
-      "Downloaded:\n" +
+      "Matched to payroll: " + matched.toLocaleString() + "\n" +
+      "Unmatched: " + (officers.length - matched).toLocaleString() +
+      "\n\nDownloaded:\n" +
       "1. index.json\n" +
       "2. officers.json\n\n" +
-      "Create a folder named data in your project and place both files inside it.",
+      "Place both files in your website's data/ folder.",
       "success"
     );
 
   } catch (error) {
     console.error(error);
-    setStatus(
-      "Build failed:\n" + (error.message || String(error)),
-      "error"
-    );
+    status("Build failed:\n" + error.message, "error");
   } finally {
     buildButton.disabled = false;
   }
@@ -537,6 +451,8 @@ function downloadJSON(data, filename) {
 }
 
 buildButton.addEventListener("click", buildDirectory);
+
+initialize();
 </script>
 </body>
 </html>
