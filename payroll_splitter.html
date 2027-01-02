@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,11 +38,21 @@ button:disabled{opacity:.4;cursor:default}
 .download-item button{flex-shrink:0;padding:.4rem .7rem;font-size:.8rem;margin:0}
 .summary,.instructions{color:var(--mute);font-size:.85rem;line-height:1.5}
 @media(max-width:520px){.container{padding:2rem 1rem}.stats{grid-template-columns:1fr 1fr}.card{padding:1rem}.download-item{align-items:flex-start;flex-direction:column}.download-item button{align-self:flex-start}}
+.version-bar{display:flex;flex-direction:column;gap:.15rem;margin:0 0 1rem;padding:.7rem .85rem;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--go);border-radius:5px}
+.version-name{font-size:.85rem;font-weight:700;color:var(--ink)}
+.version-date{font-size:.75rem;color:var(--mute)}
 </style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 
 <body>
 <div class="container">
+
+  <div class="version-bar" aria-label="Code version information">
+    <div class="version-name">CODE VERSION: Blue Ledger Payroll TaxID Matcher — v2.1.0 (Indexed Processing)</div>
+    <div class="version-date">LAST CHANGED: January 1, 2027 at 7:01:33 PM EST</div>
+  </div>
 
   <h1>Payroll TaxID Matcher & CSV Splitter</h1>
 
@@ -116,154 +125,115 @@ button:disabled{opacity:.4;cursor:default}
 
   <div class="card">
     <h2>3. Download Individual CSV Files</h2>
-
     <div id="downloadSummary" class="summary">
       No files have been generated yet.
     </div>
-
     <div id="downloadList" class="download-list"></div>
   </div>
 
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
+"use strict";
 
+const $ = id => document.getElementById(id);
 let generatedFiles = [];
 
 const aliases = {
-  taxid: [
-    "taxid", "tax id", "tax_id",
-    "employee tax id", "employee taxid", "tin"
-  ],
-  first: [
-    "first name", "firstname", "first",
-    "given name", "employee first name"
-  ],
-  last: [
-    "last name", "lastname", "last",
-    "surname", "employee last name"
-  ],
-  middle: [
-    "middle initial", "middleinitial",
-    "middle name", "mi", "middle"
-  ],
-  date: [
-    "agency start date", "appointment date",
-    "date of appointment", "hire date", "start date"
-  ],
-  title: [
-    "title description", "titledescription",
-    "title", "rank", "job title", "position"
-  ]
+  taxid: ["taxid", "tax id", "tax_id", "employee tax id", "employee taxid", "tin"],
+  first: ["first name", "firstname", "first", "given name", "employee first name"],
+  last: ["last name", "lastname", "last", "surname", "employee last name"],
+  middle: ["middle initial", "middleinitial", "middle name", "mi", "middle"],
+  date: ["agency start date", "appointment date", "date of appointment", "hire date", "start date"],
+  title: ["title description", "titledescription", "title", "rank", "job title", "position"]
 };
 
+const normalizeHeader = value =>
+  String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const normalizeText = value =>
+  String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+const clean = value => String(value ?? "").trim();
+
+function normalizeDate(value) {
+  const s = clean(value);
+  if (!s) return "";
+
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (m) {
+    let year = m[3];
+    if (year.length === 2) year = (+year >= 50 ? "19" : "20") + year;
+    return `${year.padStart(4, "0")}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  }
+
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) {
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+  }
+
+  return normalizeText(s);
+}
+
+/* CSV parser: supports quoted commas, escaped quotes, and quoted newlines. */
 function parseCSV(text) {
+  text = String(text ?? "").replace(/^\uFEFF/, "");
   const rows = [];
   let row = [];
   let field = "";
   let quoted = false;
 
-  text = text.replace(/^\uFEFF/, "");
-
   for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    const next = text[i + 1];
+    const ch = text[i];
 
     if (quoted) {
-      if (char === '"' && next === '"') {
-        field += '"';
-        i++;
-      } else if (char === '"') {
-        quoted = false;
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
       } else {
-        field += char;
+        field += ch;
       }
-    } else {
-      if (char === '"') {
-        quoted = true;
-      } else if (char === ",") {
-        row.push(field);
-        field = "";
-      } else if (char === "\n") {
-        row.push(field);
-        rows.push(row);
-        row = [];
-        field = "";
-      } else if (char !== "\r") {
-        field += char;
-      }
+      continue;
+    }
+
+    if (ch === '"' && field.length === 0) {
+      quoted = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field);
+      if (row.some(v => v.trim() !== "")) rows.push(row);
+      row = [];
+      field = "";
+    } else if (ch !== "\r") {
+      field += ch;
     }
   }
+
+  if (quoted) throw new Error("CSV contains an unclosed quoted field.");
 
   row.push(field);
+  if (row.some(v => v.trim() !== "")) rows.push(row);
+  if (!rows.length) throw new Error("The selected CSV file is empty.");
 
-  if (row.length > 1 || row[0] !== "") {
-    rows.push(row);
-  }
-
-  return rows.filter(r =>
-    r.some(value => String(value).trim() !== "")
-  );
-}
-
-function normHeader(value) {
-  return String(value ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
-function normValue(value) {
-  return String(value ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-function clean(value) {
-  return String(value ?? "").trim();
-}
-
-function dateValue(value) {
-  const s = clean(value);
-  if (!s) return "";
-
-  const match = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-
-  if (match) {
-    let month = match[1].padStart(2, "0");
-    let day = match[2].padStart(2, "0");
-    let year = match[3];
-
-    if (year.length === 2) {
-      year = Number(year) >= 50 ? "19" + year : "20" + year;
-    }
-
-    return `${year}-${month}-${day}`;
-  }
-
-  const parsed = new Date(s);
-
-  if (!Number.isNaN(parsed.getTime())) {
-    return [
-      parsed.getFullYear(),
-      String(parsed.getMonth() + 1).padStart(2, "0"),
-      String(parsed.getDate()).padStart(2, "0")
-    ].join("-");
-  }
-
-  return normValue(s);
+  return rows;
 }
 
 function mapColumns(headers) {
-  const normalized = headers.map(normHeader);
+  const normalized = headers.map(normalizeHeader);
   const result = {};
 
   for (const [key, options] of Object.entries(aliases)) {
-    const matches = options.map(normHeader);
-    result[key] = normalized.findIndex(header =>
-      matches.includes(header)
-    );
+    const accepted = new Set(options.map(normalizeHeader));
+    result[key] = normalized.findIndex(h => accepted.has(h));
   }
 
   return result;
@@ -273,224 +243,181 @@ function validateHeaders(payrollHeaders, officerHeaders) {
   const p = mapColumns(payrollHeaders);
   const o = mapColumns(officerHeaders);
 
-  const missingPayroll = ["first", "last", "date", "title"]
-    .filter(key => p[key] < 0);
-
-  const missingOfficer = ["first", "last", "date", "taxid"]
-    .filter(key => o[key] < 0);
+  const missingPayroll = ["first", "last", "date", "title"].filter(k => p[k] < 0);
+  const missingOfficer = ["first", "last", "date", "taxid"].filter(k => o[k] < 0);
 
   if (missingPayroll.length) {
-    throw new Error(
-      "Payroll CSV is missing required columns: " +
-      missingPayroll.join(", ")
-    );
+    throw new Error("Payroll CSV is missing required columns: " + missingPayroll.join(", "));
   }
 
   if (missingOfficer.length) {
-    throw new Error(
-      "Officers CSV is missing required columns: " +
-      missingOfficer.join(", ")
-    );
+    throw new Error("Officers CSV is missing required columns: " + missingOfficer.join(", "));
   }
 
   return { p, o };
 }
 
-function quoteCSV(value) {
+function csvEscape(value) {
   const s = String(value ?? "");
-
-  if (/[",\r\n]/.test(s)) {
-    return '"' + s.replace(/"/g, '""') + '"';
-  }
-
-  return s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 function makeCSV(headers, rows) {
-  return [
-    headers.map(quoteCSV).join(","),
-    ...rows.map(row => row.map(quoteCSV).join(","))
-  ].join("\r\n");
+  const lines = [headers.map(csvEscape).join(",")];
+
+  for (let i = 0; i < rows.length; i++) {
+    lines.push(rows[i].map(csvEscape).join(","));
+  }
+
+  return lines.join("\r\n");
 }
 
-function commonColumns(payrollHeaders, officerHeaders) {
-  const payrollMap = new Map();
+function makePersonKey(first, last, date) {
+  return JSON.stringify([first, last, date]);
+}
 
-  payrollHeaders.forEach((header, index) => {
-    const key = normHeader(header);
-    if (key) payrollMap.set(key, index);
-  });
+/* Build the officer lookup once instead of scanning the entire officer file
+   for every payroll record. */
+function buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders) {
+  const index = new Map();
+  const payrollHeaderMap = new Map();
+  const officerHeaderMap = new Map();
 
-  const officerMap = new Map();
-
-  officerHeaders.forEach((header, index) => {
-    const key = normHeader(header);
-    if (key) officerMap.set(key, index);
-  });
+  payrollHeaders.forEach((h, i) => payrollHeaderMap.set(normalizeHeader(h), i));
+  officerHeaders.forEach((h, i) => officerHeaderMap.set(normalizeHeader(h), i));
 
   const excluded = new Set([
-    "taxid",
-    "tax_id",
-    "first",
-    "firstname",
-    "lastname",
-    "last",
-    "middlename",
-    "middleinitial",
-    "mi",
-    "agencystartdate",
-    "appointmentdate",
-    "dateofappointment",
-    "hiredate",
-    "startdate",
-    "title",
-    "titledescription",
-    "rank",
-    "jobtitle",
-    "position"
+    "taxid", "first", "firstname", "last", "lastname", "middle",
+    "middlename", "middleinitial", "mi", "agencystartdate",
+    "appointmentdate", "dateofappointment", "hiredate", "startdate",
+    "title", "titledescription", "rank", "jobtitle", "position"
   ]);
 
-  const result = [];
+  const shared = [];
 
-  for (const [key, pIndex] of payrollMap.entries()) {
-    if (officerMap.has(key) && !excluded.has(key)) {
-      result.push({
-        key,
-        pIndex,
-        oIndex: officerMap.get(key)
-      });
+  for (const [key, pIndex] of payrollHeaderMap) {
+    if (officerHeaderMap.has(key) && !excluded.has(key)) {
+      shared.push({ pIndex, oIndex: officerHeaderMap.get(key) });
     }
   }
 
-  return result;
+  for (const row of officerRows) {
+    const first = normalizeText(row[o.first]);
+    const last = normalizeText(row[o.last]);
+    const date = normalizeDate(row[o.date]);
+
+    if (!first || !last || !date) continue;
+
+    const key = makePersonKey(first, last, date);
+
+    const candidate = {
+      taxid: clean(row[o.taxid]),
+      middle: o.middle >= 0 ? normalizeText(row[o.middle]) : "",
+      sharedValues: shared.map(c => normalizeText(row[c.oIndex]))
+    };
+
+    let bucket = index.get(key);
+    if (!bucket) index.set(key, bucket = []);
+    bucket.push(candidate);
+  }
+
+  return { index, shared };
 }
 
-function matchOfficer(payrollRow, officerRows, p, o, shared) {
-  const first = normValue(payrollRow[p.first]);
-  const last = normValue(payrollRow[p.last]);
-  const date = dateValue(payrollRow[p.date]);
+function findTaxID(payrollRow, p, officerIndex, shared) {
+  const first = normalizeText(payrollRow[p.first]);
+  const last = normalizeText(payrollRow[p.last]);
+  const date = normalizeDate(payrollRow[p.date]);
 
   if (!first || !last || !date) {
-    return {
-      status: "unmatched",
-      reason: "Missing name or agency start date"
-    };
+    return { ok: false, reason: "Missing name or agency start date" };
   }
 
-  let candidates = [];
+  const candidates = officerIndex.get(makePersonKey(first, last, date));
 
-  for (const officer of officerRows) {
-    const officerFirst = normValue(officer[o.first]);
-    const officerLast = normValue(officer[o.last]);
-    const officerDate = dateValue(officer[o.date]);
+  if (!candidates?.length) {
+    return { ok: false, reason: "No matching officer found" };
+  }
 
-    if (
-      first === officerFirst &&
-      last === officerLast &&
-      date === officerDate
-    ) {
-      candidates.push(officer);
+  let pool = candidates;
+
+  if (pool.length > 1 && p.middle >= 0) {
+    const middle = normalizeText(payrollRow[p.middle]);
+
+    if (middle) {
+      const narrowed = pool.filter(c => c.middle === middle);
+      if (narrowed.length) pool = narrowed;
     }
   }
 
-  if (!candidates.length) {
-    return {
-      status: "unmatched",
-      reason: "No matching officer found"
-    };
-  }
+  if (pool.length > 1 && shared.length) {
+    let best = null;
+    let bestMatches = -1;
+    let bestConflicts = Infinity;
+    let tied = false;
 
-  if (candidates.length === 1) {
-    return {
-      status: "matched",
-      taxid: clean(candidates[0][o.taxid])
-    };
-  }
-
-  // Use matching middle initial when available.
-  if (p.middle >= 0 && o.middle >= 0) {
-    const payrollMiddle = normValue(payrollRow[p.middle]);
-
-    if (payrollMiddle) {
-      const narrowed = candidates.filter(candidate =>
-        normValue(candidate[o.middle]) === payrollMiddle
-      );
-
-      if (narrowed.length === 1) {
-        return {
-          status: "matched",
-          taxid: clean(narrowed[0][o.taxid])
-        };
-      }
-
-      if (narrowed.length > 1) {
-        candidates = narrowed;
-      }
-    }
-  }
-
-  // Compare other shared fields to help disambiguate.
-  if (shared.length) {
-    const scored = candidates.map(candidate => {
+    for (const candidate of pool) {
       let matches = 0;
       let conflicts = 0;
 
-      for (const column of shared) {
-        const payrollValue = normValue(payrollRow[column.pIndex]);
-        const officerValue = normValue(candidate[column.oIndex]);
+      for (let i = 0; i < shared.length; i++) {
+        const pv = normalizeText(payrollRow[shared[i].pIndex]);
+        const ov = candidate.sharedValues[i];
 
-        if (!payrollValue || !officerValue) continue;
+        if (!pv || !ov) continue;
 
-        if (payrollValue === officerValue) {
-          matches++;
-        } else {
-          conflicts++;
-        }
+        if (pv === ov) matches++;
+        else conflicts++;
       }
 
-      return { candidate, matches, conflicts };
-    });
+      if (matches > bestMatches ||
+          (matches === bestMatches && conflicts < bestConflicts)) {
+        best = candidate;
+        bestMatches = matches;
+        bestConflicts = conflicts;
+        tied = false;
+      } else if (matches === bestMatches && conflicts === bestConflicts) {
+        tied = true;
+      }
+    }
 
-    scored.sort((a, b) =>
-      b.matches - a.matches ||
-      a.conflicts - b.conflicts
-    );
-
-    const best = scored[0];
-    const second = scored[1];
-
-    if (
-      best &&
-      best.matches > 0 &&
-      best.conflicts === 0 &&
-      (
-        !second ||
-        best.matches > second.matches ||
-        (
-          best.matches === second.matches &&
-          best.conflicts < second.conflicts
-        )
-      )
-    ) {
-      return {
-        status: "matched",
-        taxid: clean(best.candidate[o.taxid])
-      };
+    if (best && bestMatches > 0 && bestConflicts === 0 && !tied) {
+      pool = [best];
     }
   }
 
-  return {
-    status: "unmatched",
-    reason: "Multiple possible officer matches"
-  };
+  if (pool.length !== 1) {
+    return { ok: false, reason: "Multiple possible officer matches" };
+  }
+
+  if (!pool[0].taxid) {
+    return { ok: false, reason: "Matching officer has no TaxID" };
+  }
+
+  return { ok: true, taxid: pool[0].taxid };
+}
+
+function safeFilename(value) {
+  return clean(value)
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/\s+/g, "_")
+    .replace(/[. ]+$/g, "") || "UNTITLED";
+}
+
+function uniqueFilename(base, used) {
+  let name = base + ".csv";
+  let n = 2;
+
+  while (used.has(name.toLowerCase())) {
+    name = `${base}_${n++}.csv`;
+  }
+
+  used.add(name.toLowerCase());
+  return name;
 }
 
 function downloadCSV(filename, content) {
-  const blob = new Blob(
-    [content],
-    { type: "text/csv;charset=utf-8;" }
-  );
-
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
 
@@ -501,23 +428,14 @@ function downloadCSV(filename, content) {
   a.click();
   a.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-function safeFilename(value) {
-  let name = clean(value)
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
-    .replace(/\s+/g, "_")
-    .replace(/[. ]+$/g, "");
-
-  return name || "UNTITLED";
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 function renderDownloads() {
   const list = $("downloadList");
-  list.innerHTML = "";
+  const fragment = document.createDocumentFragment();
 
-  generatedFiles.forEach(file => {
+  for (const file of generatedFiles) {
     const item = document.createElement("div");
     item.className = "download-item";
 
@@ -527,134 +445,123 @@ function renderDownloads() {
 
     const button = document.createElement("button");
     button.textContent = "Download";
-    button.addEventListener("click", () => {
-      downloadCSV(file.name, file.content);
-    });
+    button.addEventListener("click", () => downloadCSV(file.name, file.content));
 
-    item.appendChild(name);
-    item.appendChild(button);
-    list.appendChild(item);
-  });
-
-  $("downloadSummary").textContent =
-    generatedFiles.length +
-    " CSV file(s) generated. Select Download to save an individual file.";
-}
-
-async function readFile(input) {
-  const file = input.files[0];
-
-  if (!file) {
-    throw new Error("Please select both CSV files.");
+    item.append(name, button);
+    fragment.appendChild(item);
   }
 
-  return parseCSV(await file.text());
+  list.replaceChildren(fragment);
+
+  $("downloadSummary").textContent =
+    `${generatedFiles.length.toLocaleString()} CSV file(s) generated. Download files individually or use the ZIP option.`;
+}
+
+function setStatus(message, kind = "") {
+  $("status").className = "status" + (kind ? " " + kind : "");
+  $("status").textContent = message;
 }
 
 async function processFiles() {
-  $("status").className = "status";
-  $("status").textContent = "Reading and processing CSV files...";
+  const processButton = $("process");
 
-  $("process").disabled = true;
+  processButton.disabled = true;
   $("zip").disabled = true;
   $("folder").disabled = true;
 
   generatedFiles = [];
+  $("downloadList").replaceChildren();
+  $("downloadSummary").textContent = "Processing...";
+  setStatus("Reading CSV files...");
 
   try {
-    const payrollData = await readFile($("payroll"));
-    const officerData = await readFile($("officers"));
+    const payrollFile = $("payroll").files[0];
+    const officerFile = $("officers").files[0];
 
-    if (payrollData.length < 2 || officerData.length < 2) {
-      throw new Error("One or both CSV files do not contain enough data.");
+    if (!payrollFile || !officerFile) {
+      throw new Error("Please select both the payroll CSV and officers CSV.");
     }
+
+    const [payrollText, officerText] = await Promise.all([
+      payrollFile.text(),
+      officerFile.text()
+    ]);
+
+    setStatus("Parsing CSV files...");
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const payrollData = parseCSV(payrollText);
+    const officerData = parseCSV(officerText);
+
+    if (payrollData.length < 2) throw new Error("Payroll CSV has no data rows.");
+    if (officerData.length < 2) throw new Error("Officers CSV has no data rows.");
 
     const payrollHeaders = payrollData[0];
     const officerHeaders = officerData[0];
-
     const payrollRows = payrollData.slice(1);
     const officerRows = officerData.slice(1);
 
-    const { p, o } = validateHeaders(
-      payrollHeaders,
-      officerHeaders
-    );
+    const { p, o } = validateHeaders(payrollHeaders, officerHeaders);
 
-    const shared = commonColumns(
-      payrollHeaders,
-      officerHeaders
-    );
+    setStatus("Building officer lookup index...");
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const { index: officerIndex, shared } =
+      buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders);
 
     const groups = new Map();
     const unmatchedRows = [];
+    let matched = 0;
+    const total = payrollRows.length;
 
-    const stats = {
-      total: payrollRows.length,
-      matched: 0,
-      unmatched: 0
-    };
+    // Batch processing keeps the page responsive during large imports.
+    const batchSize = 12000;
 
-    for (const payrollRow of payrollRows) {
-      const title = clean(payrollRow[p.title]);
+    for (let start = 0; start < total; start += batchSize) {
+      const stop = Math.min(start + batchSize, total);
 
-      const result = matchOfficer(
-        payrollRow,
-        officerRows,
-        p,
-        o,
-        shared
+      for (let i = start; i < stop; i++) {
+        const row = payrollRows[i];
+        const title = clean(row[p.title]);
+
+        const result = title
+          ? findTaxID(row, p, officerIndex, shared)
+          : { ok: false, reason: "Missing title description" };
+
+        if (result.ok) {
+          matched++;
+
+          const key = normalizeText(title);
+          let group = groups.get(key);
+
+          if (!group) {
+            groups.set(key, group = { title, rows: [] });
+          }
+
+          // TaxID is deliberately the first output column.
+          group.rows.push([result.taxid, ...row]);
+        } else {
+          unmatchedRows.push([...row, result.reason]);
+        }
+      }
+
+      setStatus(
+        `Matching payroll records: ${stop.toLocaleString()} / ${total.toLocaleString()}...`
       );
 
-      if (!title) {
-        result.status = "unmatched";
-        result.reason = "Missing title description";
-      }
-
-      if (
-        result.status === "matched" &&
-        !result.taxid
-      ) {
-        result.status = "unmatched";
-        result.reason = "Matching officer has no TaxID";
-      }
-
-      if (result.status === "matched") {
-        stats.matched++;
-
-        const key = normValue(title);
-
-        if (!groups.has(key)) {
-          groups.set(key, {
-            title,
-            rows: []
-          });
-        }
-
-        // TaxID is deliberately the FIRST column.
-        groups.get(key).rows.push([
-          result.taxid,
-          ...payrollRow
-        ]);
-
-      } else {
-        stats.unmatched++;
-
-        unmatchedRows.push([
-          ...payrollRow,
-          result.reason || "Unmatched"
-        ]);
+      if (stop < total) {
+        await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
 
-    // Create one CSV for every unique title description.
-    for (const group of groups.values()) {
-      const filename =
-        safeFilename(group.title) + ".csv";
+    setStatus("Creating CSV files...");
+    await new Promise(resolve => setTimeout(resolve, 0));
 
-      const outputHeader = [
-        "taxid",
-        ...payrollHeaders
-      ];
+    const usedNames = new Set();
+    const outputHeader = ["taxid", ...payrollHeaders];
+
+    for (const group of groups.values()) {
+      const filename = uniqueFilename(safeFilename(group.title), usedNames);
 
       generatedFiles.push({
         name: filename,
@@ -662,87 +569,73 @@ async function processFiles() {
       });
     }
 
-    // Create one consolidated unmatched report.
     if (unmatchedRows.length) {
       generatedFiles.push({
-        name: "UNMATCHED_OFFICERS.csv",
+        name: uniqueFilename("UNMATCHED_OFFICERS", usedNames),
         content: makeCSV(
-          [
-            ...payrollHeaders,
-            "MATCH_STATUS"
-          ],
+          [...payrollHeaders, "MATCH_STATUS"],
           unmatchedRows
         )
       });
     }
 
-    $("total").textContent = stats.total.toLocaleString();
-    $("matched").textContent = stats.matched.toLocaleString();
-    $("unmatched").textContent = stats.unmatched.toLocaleString();
+    $("total").textContent = total.toLocaleString();
+    $("matched").textContent = matched.toLocaleString();
+    $("unmatched").textContent = (total - matched).toLocaleString();
     $("titles").textContent = groups.size.toLocaleString();
 
     $("details").textContent =
-      "Compared names and agency start dates, then used available middle initials " +
-      "and matching shared fields to help resolve duplicate candidates. " +
-      "Unmatched and ambiguous records are included in the consolidated report.";
+      `Indexed ${officerRows.length.toLocaleString()} officer records. ` +
+      `${shared.length} additional shared column(s) were available for disambiguation. ` +
+      "Unmatched and ambiguous payroll records are placed in the consolidated unmatched file.";
 
     renderDownloads();
 
     $("zip").disabled = generatedFiles.length === 0;
     $("folder").disabled = generatedFiles.length === 0;
 
-    $("status").className = "status success";
-    $("status").textContent =
-      "Processing complete. " +
-      stats.matched.toLocaleString() +
-      " matched records and " +
-      stats.unmatched.toLocaleString() +
-      " unmatched records.";
+    setStatus(
+      `Processing complete: ${matched.toLocaleString()} matched and ${(total - matched).toLocaleString()} unmatched payroll records.`,
+      "success"
+    );
 
   } catch (error) {
-    $("status").className = "status error";
-    $("status").textContent = error.message;
+    console.error(error);
+    setStatus(error.message || "An unexpected processing error occurred.", "error");
+    $("downloadSummary").textContent = "No files generated.";
 
   } finally {
-    $("process").disabled = false;
+    processButton.disabled = false;
   }
 }
 
 async function saveFolder() {
+  if (!generatedFiles.length) return;
+
   if (!window.showDirectoryPicker) {
-    alert(
-      "Folder saving is not supported by this browser. " +
-      "Use Download All as ZIP instead."
+    setStatus(
+      "Folder saving is not supported in this browser. Use Download All as ZIP.",
+      "error"
     );
     return;
   }
 
   try {
-    const directory = await window.showDirectoryPicker({
-      mode: "readwrite"
-    });
+    const directory = await window.showDirectoryPicker({ mode: "readwrite" });
 
     for (const file of generatedFiles) {
-      const handle = await directory.getFileHandle(
-        file.name,
-        { create: true }
-      );
-
+      const handle = await directory.getFileHandle(file.name, { create: true });
       const writable = await handle.createWritable();
 
       await writable.write(file.content);
       await writable.close();
     }
 
-    $("status").className = "status success";
-    $("status").textContent =
-      "All generated CSV files were saved to the selected folder.";
+    setStatus("All generated CSV files were saved to the selected folder.", "success");
 
   } catch (error) {
     if (error.name !== "AbortError") {
-      $("status").className = "status error";
-      $("status").textContent =
-        "Could not save the folder: " + error.message;
+      setStatus("Could not save files: " + error.message, "error");
     }
   }
 }
@@ -751,39 +644,52 @@ async function downloadZIP() {
   if (!generatedFiles.length) return;
 
   if (!window.JSZip) {
-    alert("ZIP library could not be loaded. Download the CSV files individually.");
+    setStatus(
+      "ZIP support did not load. Check your internet connection or download the CSV files individually.",
+      "error"
+    );
     return;
   }
 
-  const zip = new JSZip();
+  try {
+    const zip = new JSZip();
 
-  generatedFiles.forEach(file => {
-    zip.file(file.name, file.content);
-  });
+    for (const file of generatedFiles) {
+      zip.file(file.name, file.content);
+    }
 
-  const blob = await zip.generateAsync({
-    type: "blob"
-  });
+    const blob = await zip.generateAsync(
+      {
+        type: "blob",
+        compression: "DEFLATE",
+        compressionOptions: { level: 4 }
+      },
+      metadata => setStatus(`Building ZIP: ${Math.round(metadata.percent)}%...`)
+    );
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
 
-  a.href = url;
-  a.download = "PAYROLL_SPLIT_FILES.zip";
+    a.href = url;
+    a.download = "PAYROLL_SPLIT_FILES.zip";
 
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+    setStatus("ZIP file generated and download started.", "success");
+
+  } catch (error) {
+    setStatus("Could not create ZIP: " + error.message, "error");
+  }
 }
 
 $("process").addEventListener("click", processFiles);
 $("folder").addEventListener("click", saveFolder);
 $("zip").addEventListener("click", downloadZIP);
 </script>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
 </body>
 </html>
