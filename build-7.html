@@ -59,8 +59,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 <main>
   <h1>Blue Ledger Directory Builder</h1>
   <p class="muted">
-    Automatically loads the officer and payroll CSV files from the
-    Blue Ledger website.
+    Automatically loads officers.csv and the selected fiscal year's
+    matched payroll file.
   </p>
 
   <section class="panel">
@@ -81,20 +81,25 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 "use strict";
 
 /*
-  FILE LOCATIONS
+  FILE STRUCTURE
 
-  Officer CSV:
-  ./nypd/officers.csv
+  Root:
+    officers.csv
+    build-directory.html
+    index.html
+    overtime-directory.html
 
-  Payroll CSVs:
-  ./payroll_files/2023_MATCHED.csv
-  ./payroll_files/2024_MATCHED.csv
-  ./payroll_files/2025_MATCHED.csv
+  Payroll folder:
+    payroll_files/
+      2023_MATCHED.csv
+      2024_MATCHED.csv
+      2025_MATCHED.csv
 
-  Add future years to YEARS below.
+  Output:
+    data/
+      index.json
+      officers.json
 */
-
-const YEARS = ["2023", "2024", "2025"];
 
 const yearSelect = document.getElementById("year");
 const yearInfo = document.getElementById("yearInfo");
@@ -236,9 +241,6 @@ function officerColumns(headers) {
 function payrollColumns(headers) {
   return {
     taxid: column(headers, ["taxid", "tax id", "employee tax id"]),
-    first: column(headers, ["first", "first name", "firstname"], false),
-    last: column(headers, ["last", "last name", "lastname"], false),
-    name: column(headers, ["name", "employee name", "full name"], false),
     base: column(headers, ["base salary", "base"]),
     regular: column(headers, ["regular gross paid", "regular gross", "regular"]),
     hours: column(headers, ["ot hours", "overtime hours", "overtime hrs"]),
@@ -259,16 +261,22 @@ function getName(row, cols) {
 
 async function initialize() {
   try {
-    // Load the officer file automatically.
-    officerRows = await fetchCSV("./nypd/officers.csv");
+    // Automatically load officers.csv from the root folder.
+    officerRows = await fetchCSV("./officers.csv");
 
     if (officerRows.length < 2) {
-      throw new Error("The officers CSV contains no officer records.");
+      throw new Error("officers.csv contains no officer records.");
     }
 
-    // Check which fiscal-year payroll files actually exist.
+    // Detect which payroll files exist.
+    // GitHub Pages does not provide directory listings, so we check
+    // the expected fiscal-year filenames individually.
+    const yearsToCheck = [
+      "2023", "2024", "2025", "2026", "2027"
+    ];
+
     const checks = await Promise.all(
-      YEARS.map(async year => {
+      yearsToCheck.map(async year => {
         try {
           const response = await fetch(
             "./payroll_files/" + year + "_MATCHED.csv",
@@ -285,8 +293,8 @@ async function initialize() {
 
     if (!availableYears.length) {
       throw new Error(
-        "The officer file loaded, but no payroll files were found.\n" +
-        "Expected files in payroll_files/ named like 2025_MATCHED.csv."
+        "officers.csv loaded, but no matched payroll files were found.\n" +
+        "Expected files such as payroll_files/2025_MATCHED.csv."
       );
     }
 
@@ -308,15 +316,16 @@ async function initialize() {
     status(
       "Connected successfully.\n" +
       "Officer records loaded: " + (officerRows.length - 1) + "\n" +
-      "Select a fiscal year to build its directory.",
+      "Available payroll years: " + availableYears.join(", ") +
+      "\n\nSelect a fiscal year and build your directory.",
       "success"
     );
 
   } catch (error) {
     status(
       "Unable to load files:\n" + error.message +
-      "\n\nMake sure this builder is opened through your published " +
-      "GitHub Pages website and that the CSV paths are correct.",
+      "\n\nConfirm officers.csv is in the root folder and payroll CSVs " +
+      "are in payroll_files/.",
       "error"
     );
   }
@@ -325,13 +334,16 @@ async function initialize() {
 async function buildDirectory() {
   const year = yearSelect.value;
 
-  if (!year) return;
+  if (!year) {
+    status("Please select a fiscal year.", "error");
+    return;
+  }
 
   buildButton.disabled = true;
   status("Loading fiscal year " + year + " payroll data...");
 
   try {
-    // Fetch only the selected fiscal year's payroll file.
+    // Only the selected fiscal year's payroll file is loaded.
     const payrollRows = await fetchCSV(
       "./payroll_files/" + year + "_MATCHED.csv"
     );
@@ -343,7 +355,7 @@ async function buildDirectory() {
     const oc = officerColumns(officerRows[0]);
     const pc = payrollColumns(payrollRows[0]);
 
-    // Tax ID is the sole payroll matching key.
+    // Tax ID is the ONLY payroll matching key.
     const payrollByTaxID = new Map();
 
     for (const row of payrollRows.slice(1)) {
@@ -376,6 +388,7 @@ async function buildDirectory() {
 
       if (!name) continue;
 
+      // No Tax ID or no matching Tax ID = no payroll information.
       const payroll = id ? payrollByTaxID.get(id) : null;
 
       officers.push({
@@ -393,8 +406,13 @@ async function buildDirectory() {
         other: payroll ? payroll.other : null
       });
 
-      if (rank) ranks.set(rank, (ranks.get(rank) || 0) + 1);
-      if (command) commands.set(command, (commands.get(command) || 0) + 1);
+      if (rank) {
+        ranks.set(rank, (ranks.get(rank) || 0) + 1);
+      }
+
+      if (command) {
+        commands.set(command, (commands.get(command) || 0) + 1);
+      }
     }
 
     const indexData = {
@@ -408,7 +426,11 @@ async function buildDirectory() {
     };
 
     downloadJSON(indexData, "index.json");
-    downloadJSON(officers, "officers.json");
+
+    // Slight delay helps browsers handle two downloads separately.
+    setTimeout(() => {
+      downloadJSON(officers, "officers.json");
+    }, 500);
 
     const matched = officers.filter(o => o.total !== null).length;
 
@@ -416,11 +438,12 @@ async function buildDirectory() {
       "Successfully built Fiscal Year " + year + "!\n\n" +
       "Officers: " + officers.length.toLocaleString() + "\n" +
       "Matched to payroll: " + matched.toLocaleString() + "\n" +
-      "Unmatched: " + (officers.length - matched).toLocaleString() +
+      "Unmatched: " +
+      (officers.length - matched).toLocaleString() +
       "\n\nDownloaded:\n" +
       "1. index.json\n" +
       "2. officers.json\n\n" +
-      "Place both files in your website's data/ folder.",
+      "Place both files inside your website's data/ folder.",
       "success"
     );
 
@@ -443,6 +466,7 @@ function downloadJSON(data, filename) {
 
   link.href = url;
   link.download = filename;
+
   document.body.appendChild(link);
   link.click();
   link.remove();
