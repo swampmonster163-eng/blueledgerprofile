@@ -1,10 +1,11 @@
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
-<!-- BLUE LEDGER BUILD: v1.2.1 | LAST UPDATED: January 1, 2027 at 7:42 PM EST -->
+<!-- BLUE LEDGER BUILD: v1.2.2 | LAST UPDATED: January 1, 2027 -->
 
 <style>
 :root{
@@ -293,8 +294,8 @@ summary{
 <main>
 
 <div class="build-info" aria-label="Page build information">
- <span><strong>Build:</strong> v1.2.1</span>
- <span><strong>Last updated:</strong> January 1, 2027 at 7:42 PM EST</span>
+ <span><strong>Build:</strong> v1.2.2</span>
+ <span><strong>Last updated:</strong> January 1, 2027</span>
 </div>
 
 <a class="brand" href="./index.html">Blue Ledger</a>
@@ -318,8 +319,6 @@ summary{
 const content=document.getElementById('content');
 const cache={};
 
-// GitHub Pages cannot automatically list a folder's contents, so keep
-// this explicit filename manifest synchronized with payroll_files/.
 const PAYROLL_FILES = [
  '2023_MATCHED.csv',
  '2023_NOT_MATCHED.csv',
@@ -328,6 +327,7 @@ const PAYROLL_FILES = [
  '2025_MATCHED.csv',
  '2025_NOT_MATCHED.csv'
 ];
+
 const payrollFileCache={};
 
 function getPayrollFile(filename){
@@ -446,7 +446,7 @@ function table(rows,hideHeaders=false){
   rows.map(r=>'<tr>'+cols.map(c=>
    `<td>${cell(r[c])}</td>`
   ).join('')+'</tr>').join('')+
-  '</table></div>';
+ '</table></div>';
 }
 
 function row(label,value,key){
@@ -583,14 +583,6 @@ async function dashboard(){
   const latestYear=Math.max(...years);
   document.getElementById('pay-year').textContent='FY '+latestYear;
 
-  // --------------------------------------------------
-  // OVERTIME RANKINGS
-  // --------------------------------------------------
-  // Do NOT group by payroll_number.
-  // Group records by employee name, middle initial,
-  // and agency start date to keep employees separate.
-  // --------------------------------------------------
-
   const currentPayroll=validPayroll.filter(r=>
    num(r.fiscal_year)===latestYear
   );
@@ -603,7 +595,6 @@ async function dashboard(){
    const last=sql(r.last_name);
    const start=day(r.agency_start_date);
 
-   // Skip records without enough identifying information.
    if(!first||!last||!start)return;
 
    const key=[first,middle,last,start].join('|');
@@ -624,7 +615,6 @@ async function dashboard(){
 
    const g=payrollGroups.get(key);
 
-   // Add the employee's payroll records for this fiscal year.
    g.base+=num(r.regular_gross_paid);
    g.overtime+=num(r.total_ot_paid);
    g.other+=num(r.total_other_pay);
@@ -655,7 +645,6 @@ async function dashboard(){
    );
   });
 
-  // AWARD RANKINGS
   const awardRankings=officers
    .map(o=>({...o,_awardCount:num(o.recognition_count)}))
    .filter(o=>o._awardCount>0)
@@ -675,7 +664,6 @@ async function dashboard(){
    );
   });
 
-  // ARREST RANKINGS
   const arrestRankings=officers
    .map(o=>({...o,_arrestCount:num(o.arrest_count)}))
    .filter(o=>o._arrestCount>0)
@@ -726,21 +714,20 @@ async function pay(o){
  const results=await Promise.allSettled(PAYROLL_FILES.map(getPayrollFile));
  const allRows=[];
  const failed=[];
+
  results.forEach((result,index)=>{
   if(result.status==='fulfilled'){
    const filename=PAYROLL_FILES[index];
    const yearMatch=filename.match(/^(20\d{2})_/i);
    const fileYear=yearMatch?Number(yearMatch[1]):0;
+
    result.value.forEach(row=>{
-    // Use the fiscal year column when present; otherwise use the filename year.
     if(!num(row.fiscal_year)&&fileYear)row.fiscal_year=String(fileYear);
     allRows.push(row);
    });
   }else failed.push(PAYROLL_FILES[index]+': '+result.reason.message);
  });
 
- // TaxID is the ONLY payroll-to-officer matching key. Never fall back to name,
- // appointment date, shield number, or any other personal information.
  const rows=allRows.filter(r=>{
   const payrollId=taxOf(r);
   return payrollId!==''&&payrollId===officerId;
@@ -754,17 +741,20 @@ async function pay(o){
 
  const years=[...new Set(rows.map(r=>num(r.fiscal_year)).filter(y=>y>0))]
   .sort((a,b)=>b-a);
+
  if(!years.length)return '<p>TaxID-linked payroll records were found, but no fiscal year could be identified.</p>';
 
  const panels=years.map((year,index)=>{
   const yearRows=rows.filter(r=>num(r.fiscal_year)===year);
   const sum=k=>yearRows.reduce((total,r)=>total+num(r[k]),0);
   const base=Math.max(0,...yearRows.map(r=>num(r.base_salary)));
+
   const parts=[
    ['Regular pay',sum('regular_gross_paid'),'blue'],
    ['Overtime',sum('total_ot_paid'),'gold'],
    ['Other pay',sum('total_other_pay'),'green']
   ];
+
   const total=parts.reduce((t,p)=>t+p[1],0);
   const scale=parts.reduce((t,p)=>t+Math.max(p[1],0),0)||1;
 
@@ -786,7 +776,9 @@ async function pay(o){
  ).join('');
 
  let output=`<div class="pay-year-tabs" role="tablist" aria-label="Payroll fiscal years">${tabs}</div>${panels}`;
+
  if(failed.length)output+=`<p class="status">Some listed payroll files could not be loaded: ${esc(failed.join(' | '))}</p>`;
+
  return output;
 }
 
@@ -821,6 +813,7 @@ async function show(){
    const w=q.split(/[\s,]+/);
 
    const normalizedQuery=normalizeTaxId(q);
+
    const hits=all.filter(o=>{
     const matchesTaxId=normalizedQuery&&officerTaxId(o)===normalizedQuery;
     const matchesShield=/^\d+$/.test(q)&&String(o.shield_no??'').trim()===q;
@@ -833,6 +826,7 @@ async function show(){
     const name=id
      ?`<a href="#o=${encodeURIComponent(String(o.taxid??o.tax_id??o.assigned_taxid??o.assigned_tax_id??''))}">${esc(o.full_name)}</a>`
      :`<strong>${esc(o.full_name)}</strong>`;
+
     return `<div class="profile-result">${name}
      <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)} · TaxID ${esc(id||'Not linked')}${id?'':' · Profile unavailable'}</small>
     </div>`;
@@ -877,9 +871,24 @@ async function show(){
 
   fill('pay',()=>pay(o));
 
+  // CCRB ALLEGATIONS
+  // Display only Total Complaints and Total Substantiated Complaints.
+  // All other CCRB columns are hidden.
   fill('ccrb',async()=>{
    const rows=await get('ccrb');
-   return table(rows.filter(r=>taxOf(r)===String(o.taxid)));
+
+   const officerRows=rows.filter(r=>
+    taxOf(r)===officerTaxId(o)
+   );
+
+   if(!officerRows.length){
+    return '<p>No CCRB records found.</p>';
+   }
+
+   return table(officerRows.map(r=>({
+    'Total Complaints':r.total_complaints||0,
+    'Total Substantiated Complaints':r.total_substantiated_complaints||0
+   })));
   });
 
   fill('awards',async()=>{
@@ -889,6 +898,7 @@ async function show(){
    if(!rows.length)return'<p>No department recognitions found.</p>';
 
    const keys=Object.keys(rows[0]);
+
    const candidates=[
     'award_type',
     'recognition_type',
