@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
-<!-- BLUE LEDGER BUILD: v1.2.2 | LAST UPDATED: January 1, 2027 -->
+<!-- BLUE LEDGER BUILD: v1.2.3 | LAST UPDATED: January 1, 2027 -->
 
 <style>
 :root{
@@ -294,7 +294,7 @@ summary{
 <main>
 
 <div class="build-info" aria-label="Page build information">
- <span><strong>Build:</strong> v1.2.2</span>
+ <span><strong>Build:</strong> v1.2.3</span>
  <span><strong>Last updated:</strong> January 1, 2027</span>
 </div>
 
@@ -859,10 +859,37 @@ async function show(){
    <p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. TaxID ${esc(officerTaxId(o)||'Not linked')}. Appointed ${esc(o.appointment_date)}.</p>`
    +sec('pay','Pay')
    +`<h2 class="profile-heading">Arrests: ${esc(o.arrest_count||0)}</h2>`
-   +table(arrestTypes.map(([field,label])=>({
-     type:label,
-     count:o['arrests_'+field]||0
-   })),true)
+   +(()=>{
+    const total=num(o.arrest_count);
+
+    const rows=arrestTypes.map(([field,label])=>{
+     const count=num(o['arrests_'+field]);
+     const percentage=total>0?(count/total)*100:0;
+
+     return `
+      <tr>
+       <td>${esc(label)}</td>
+       <td>
+        ${fmt(count)}
+        <span style="
+         font-size:.78em;
+         font-style:italic;
+         color:var(--mute);
+         white-space:nowrap;
+        "> (${percentage.toFixed(1)}%)</span>
+       </td>
+      </tr>
+     `;
+    }).join('');
+
+    return `
+     <div class="scroll">
+      <table>
+       <tbody>${rows}</tbody>
+      </table>
+     </div>
+    `;
+   })()
    +sec('awards',`Department recognitions: ${esc(o.recognition_count||0)}`)
    +sec('ccrb','CCRB allegations')
    +sec('discipline','Department discipline')
