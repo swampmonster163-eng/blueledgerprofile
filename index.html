@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
-<!-- BLUE LEDGER BUILD: v1.2.0 | LAST UPDATED: January 1, 2027 at 7:33 PM EST -->
+<!-- BLUE LEDGER BUILD: v1.2.1 | LAST UPDATED: January 1, 2027 at 7:42 PM EST -->
 
 <style>
 :root{
@@ -293,14 +293,14 @@ summary{
 <main>
 
 <div class="build-info" aria-label="Page build information">
- <span><strong>Build:</strong> v1.2.0</span>
- <span><strong>Last updated:</strong> January 1, 2027 at 7:33 PM EST</span>
+ <span><strong>Build:</strong> v1.2.1</span>
+ <span><strong>Last updated:</strong> January 1, 2027 at 7:42 PM EST</span>
 </div>
 
 <a class="brand" href="./index.html">Blue Ledger</a>
 
 <form id="search-form">
-<input id="q" placeholder="Name or shield number" aria-label="Name or shield number">
+<input id="q" placeholder="Name, shield number, or TaxID" aria-label="Name, shield number, or TaxID">
 <button type="submit">Search</button>
 </form>
 
@@ -820,11 +820,13 @@ async function show(){
    const q=decodeURIComponent(v).toUpperCase().trim();
    const w=q.split(/[\s,]+/);
 
-   const hits=all.filter(o=>
-    /^\d+$/.test(q)
-     ?String(o.shield_no)===q
-     :w.every(x=>String(o.full_name||'').toUpperCase().includes(x))
-   ).slice(0,100);
+   const normalizedQuery=normalizeTaxId(q);
+   const hits=all.filter(o=>{
+    const matchesTaxId=normalizedQuery&&officerTaxId(o)===normalizedQuery;
+    const matchesShield=/^\d+$/.test(q)&&String(o.shield_no??'').trim()===q;
+    const matchesName=!/^\d+$/.test(q)&&w.every(x=>String(o.full_name||'').toUpperCase().includes(x));
+    return matchesTaxId||matchesShield||matchesName;
+   }).slice(0,100);
 
    content.innerHTML=hits.map(o=>{
     const id=officerTaxId(o);
@@ -832,7 +834,7 @@ async function show(){
      ?`<a href="#o=${encodeURIComponent(String(o.taxid??o.tax_id??o.assigned_taxid??o.assigned_tax_id??''))}">${esc(o.full_name)}</a>`
      :`<strong>${esc(o.full_name)}</strong>`;
     return `<div class="profile-result">${name}
-     <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}${id?'':' · No linked TaxID; profile unavailable'}</small>
+     <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)} · TaxID ${esc(id||'Not linked')}${id?'':' · Profile unavailable'}</small>
     </div>`;
    }).join('')||'<p>No officers found. Try a last name only.</p>';
 
@@ -860,7 +862,7 @@ async function show(){
 
   content.innerHTML=
    `<h1>${esc(o.full_name)}</h1>
-   <p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. Appointed ${esc(o.appointment_date)}.</p>`
+   <p>${esc(o.rank)}, ${esc(o.command)}. Shield ${esc(o.shield_no)}. TaxID ${esc(officerTaxId(o)||'Not linked')}. Appointed ${esc(o.appointment_date)}.</p>`
    +sec('pay','Pay')
    +`<h2 class="profile-heading">Arrests: ${esc(o.arrest_count||0)}</h2>`
    +table(arrestTypes.map(([field,label])=>({
