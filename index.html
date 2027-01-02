@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Ledger</title>
+<!-- BLUE LEDGER BUILD: v1.2.0 | LAST UPDATED: January 1, 2027 at 7:33 PM EST -->
 
 <style>
 :root{
@@ -37,6 +38,19 @@ body{
  color:var(--ink);
  font:16px/1.5 system-ui,sans-serif;
 }
+.build-info{
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px 16px;
+ margin:0 0 14px;
+ padding:8px 10px;
+ border:1px solid var(--line);
+ border-radius:5px;
+ color:var(--mute);
+ background:var(--card);
+ font-size:.78rem;
+}
+.build-info strong{color:var(--ink)}
 main{
  max-width:720px;
  margin:auto;
@@ -173,6 +187,30 @@ dd{margin:0;text-align:right}
  color:var(--mute);
  font-size:.9rem;
 }
+
+.pay-year-tabs{
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px;
+ margin:12px 0;
+}
+.pay-year-tab{
+ background:var(--card);
+ color:var(--blue);
+ border:1px solid var(--line);
+ border-radius:5px;
+ padding:7px 12px;
+ font:inherit;
+ font-weight:700;
+ cursor:pointer;
+}
+.pay-year-tab[aria-selected="true"]{
+ background:var(--blue);
+ color:#fff;
+ border-color:var(--blue);
+}
+.pay-year-panel[hidden]{display:none}
+
 .dashboard-grid{
  display:grid;
  grid-template-columns:1fr;
@@ -254,6 +292,11 @@ summary{
 <body>
 <main>
 
+<div class="build-info" aria-label="Page build information">
+ <span><strong>Build:</strong> v1.2.0</span>
+ <span><strong>Last updated:</strong> January 1, 2027 at 7:33 PM EST</span>
+</div>
+
 <a class="brand" href="./index.html">Blue Ledger</a>
 
 <form id="search-form">
@@ -274,6 +317,34 @@ summary{
 <script>
 const content=document.getElementById('content');
 const cache={};
+
+// GitHub Pages cannot automatically list a folder's contents, so keep
+// this explicit filename manifest synchronized with payroll_files/.
+const PAYROLL_FILES = [
+ '2023_MATCHED.csv',
+ '2023_NOT_MATCHED.csv',
+ '2024_MATCHED.csv',
+ '2024_NOT_MATCHED.csv',
+ '2025_MATCHED.csv',
+ '2025_NOT_MATCHED.csv'
+];
+const payrollFileCache={};
+
+function getPayrollFile(filename){
+ if(!/^[^/\\]+\.csv$/i.test(filename)){
+  return Promise.reject(Error('Invalid payroll CSV filename: '+filename));
+ }
+ return payrollFileCache[filename]??=fetch('./payroll_files/'+encodeURIComponent(filename))
+  .then(r=>{
+   if(!r.ok)throw Error(filename+' download failed (HTTP '+r.status+')');
+   return r.text();
+  })
+  .then(parseCSV)
+  .catch(e=>{
+   delete payrollFileCache[filename];
+   throw e;
+  });
+}
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
@@ -328,7 +399,9 @@ const get=f=>cache[f]??=fetch('./'+f+'.csv')
   throw e;
  });
 
-const taxOf=r=>String(r.taxid??r.tax_id??'');
+const normalizeTaxId=value=>String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+const taxOf=r=>normalizeTaxId(r.taxid??r.tax_id??r.assigned_taxid??r.assigned_tax_id??'');
+const officerTaxId=o=>taxOf(o);
 
 const day=s=>{
  s=String(s||'').split(/[T ]/)[0];
@@ -410,8 +483,9 @@ function findOfficer(payroll,officers){
 }
 
 function profileLink(o,label){
- if(!o||!o.taxid)return`<strong>${esc(label)}</strong>`;
- return`<a href="#o=${encodeURIComponent(o.taxid)}">${esc(label)}</a>`;
+ if(!o||!officerTaxId(o))return`<strong>${esc(label)}</strong>`;
+ const linkedId=o.taxid??o.tax_id??o.assigned_taxid??o.assigned_tax_id;
+ return`<a href="#o=${encodeURIComponent(linkedId)}">${esc(label)}</a>`;
 }
 
 function rankingCard(position,title,subtitle,details,link){
@@ -631,50 +705,89 @@ async function dashboard(){
  }
 }
 
+function selectPayYear(year){
+ const root=document.getElementById('pay');
+ if(!root)return;
+ root.querySelectorAll('.pay-year-tab').forEach(button=>{
+  const active=button.dataset.payYear===String(year);
+  button.setAttribute('aria-selected',active?'true':'false');
+ });
+ root.querySelectorAll('.pay-year-panel').forEach(panel=>{
+  panel.hidden=panel.dataset.payYear!==String(year);
+ });
+}
+
 async function pay(o){
- const all=await get('payroll');
-
- let rows=all.filter(r=>
-  sql(r.agency_name)==='POLICE DEPARTMENT'&&
-  sql(r.last_name)===sql(o.last_name)&&
-  sql(r.first_name)===sql(o.first_name)&&
-  day(r.agency_start_date)===day(o.appointment_date)
- );
-
- const mi=r=>sql(r.mid_init).replace(/\./g,'');
-
- if(new Set(rows.map(mi)).size>1){
-  rows=rows.filter(r=>
-   mi(r)===(sql(o.middle_initial).replace(/\./g,''))
-  );
+ const officerId=officerTaxId(o);
+ if(!officerId){
+  return '<p>Payroll information is unavailable because this officer does not have a linked TaxID.</p>';
  }
+
+ const results=await Promise.allSettled(PAYROLL_FILES.map(getPayrollFile));
+ const allRows=[];
+ const failed=[];
+ results.forEach((result,index)=>{
+  if(result.status==='fulfilled'){
+   const filename=PAYROLL_FILES[index];
+   const yearMatch=filename.match(/^(20\d{2})_/i);
+   const fileYear=yearMatch?Number(yearMatch[1]):0;
+   result.value.forEach(row=>{
+    // Use the fiscal year column when present; otherwise use the filename year.
+    if(!num(row.fiscal_year)&&fileYear)row.fiscal_year=String(fileYear);
+    allRows.push(row);
+   });
+  }else failed.push(PAYROLL_FILES[index]+': '+result.reason.message);
+ });
+
+ // TaxID is the ONLY payroll-to-officer matching key. Never fall back to name,
+ // appointment date, shield number, or any other personal information.
+ const rows=allRows.filter(r=>{
+  const payrollId=taxOf(r);
+  return payrollId!==''&&payrollId===officerId;
+ });
 
  if(!rows.length){
-  return'<p>No confident payroll match. We don’t guess between similar names.</p>';
+  let message='<p>No payroll records with this officer’s linked TaxID were found in the listed payroll_files/ CSVs.</p>';
+  if(failed.length)message+='<p>Some payroll files could not be loaded: '+esc(failed.join(' | '))+'</p>';
+  return message;
  }
 
- const year=Math.max(...rows.map(r=>num(r.fiscal_year)));
- rows=rows.filter(r=>num(r.fiscal_year)===year);
+ const years=[...new Set(rows.map(r=>num(r.fiscal_year)).filter(y=>y>0))]
+  .sort((a,b)=>b-a);
+ if(!years.length)return '<p>TaxID-linked payroll records were found, but no fiscal year could be identified.</p>';
 
- const sum=k=>rows.reduce((t,r)=>t+num(r[k]),0);
+ const panels=years.map((year,index)=>{
+  const yearRows=rows.filter(r=>num(r.fiscal_year)===year);
+  const sum=k=>yearRows.reduce((total,r)=>total+num(r[k]),0);
+  const base=Math.max(0,...yearRows.map(r=>num(r.base_salary)));
+  const parts=[
+   ['Regular pay',sum('regular_gross_paid'),'blue'],
+   ['Overtime',sum('total_ot_paid'),'gold'],
+   ['Other pay',sum('total_other_pay'),'green']
+  ];
+  const total=parts.reduce((t,p)=>t+p[1],0);
+  const scale=parts.reduce((t,p)=>t+Math.max(p[1],0),0)||1;
 
- const parts=[
-  ['Regular pay',sum('regular_gross_paid'),'blue'],
-  ['Overtime',sum('total_ot_paid'),'gold'],
-  ['Other pay',sum('total_other_pay'),'green']
- ];
+  return `<section class="pay-year-panel" data-pay-year="${year}"${index===0?'':' hidden'}>
+   <p class="total">${money(total)}</p>
+   <p>Paid in fiscal year ${year}</p>
+   <div class="bar">${parts.map(p=>
+    `<i style="width:${Math.max(p[1],0)/scale*100}%;background:var(--${p[2]})"></i>`
+   ).join('')}</div>
+   <ul class="pay-breakdown">${parts.map(p=>
+    `<li><span class="color-key" style="background:var(--${p[2]})"></span>${p[0]}<span>${money(p[1])}</span></li>`
+   ).join('')}</ul>
+   <p>Base salary rate ${money(base)}. ${Math.round(sum('ot_hours'))} overtime hours. Payroll linked by TaxID.</p>
+  </section>`;
+ }).join('');
 
- const scale=parts.reduce((t,p)=>t+Math.max(p[1],0),0)||1;
+ const tabs=years.map((year,index)=>
+  `<button type="button" class="pay-year-tab" data-pay-year="${year}" aria-selected="${index===0?'true':'false'}" onclick="selectPayYear(${year})">FY ${year}</button>`
+ ).join('');
 
- return`<p class="total">${money(parts.reduce((t,p)=>t+p[1],0))}</p>
- <p>Paid in fiscal year ${year}</p>
- <div class="bar">${parts.map(p=>
-  `<i style="width:${Math.max(p[1],0)/scale*100}%;background:var(--${p[2]})"></i>`
- ).join('')}</div>
- <ul class="pay-breakdown">${parts.map(p=>
-  `<li><span class="color-key" style="background:var(--${p[2]})"></span>${p[0]}<span>${money(p[1])}</span></li>`
- ).join('')}</ul>
- <p>Base salary rate ${money(Math.max(...rows.map(r=>num(r.base_salary))))}. ${Math.round(sum('ot_hours'))} overtime hours. Matched by name and start date.</p>`;
+ let output=`<div class="pay-year-tabs" role="tablist" aria-label="Payroll fiscal years">${tabs}</div>${panels}`;
+ if(failed.length)output+=`<p class="status">Some listed payroll files could not be loaded: ${esc(failed.join(' | '))}</p>`;
+ return output;
 }
 
 async function fill(id,job){
@@ -713,17 +826,21 @@ async function show(){
      :w.every(x=>String(o.full_name||'').toUpperCase().includes(x))
    ).slice(0,100);
 
-   content.innerHTML=hits.map(o=>
-    `<div class="profile-result">
-     <a href="#o=${encodeURIComponent(o.taxid)}">${esc(o.full_name)}</a>
-     <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}</small>
-    </div>`
-   ).join('')||'<p>No officers found. Try a last name only.</p>';
+   content.innerHTML=hits.map(o=>{
+    const id=officerTaxId(o);
+    const name=id
+     ?`<a href="#o=${encodeURIComponent(String(o.taxid??o.tax_id??o.assigned_taxid??o.assigned_tax_id??''))}">${esc(o.full_name)}</a>`
+     :`<strong>${esc(o.full_name)}</strong>`;
+    return `<div class="profile-result">${name}
+     <small>${esc(o.rank)}, ${esc(o.command)}, shield ${esc(o.shield_no)}${id?'':' · No linked TaxID; profile unavailable'}</small>
+    </div>`;
+   }).join('')||'<p>No officers found. Try a last name only.</p>';
 
    return;
   }
 
-  const o=all.find(x=>String(x.taxid)===decodeURIComponent(v));
+  const requestedId=normalizeTaxId(decodeURIComponent(v));
+  const o=requestedId?all.find(x=>officerTaxId(x)===requestedId):null;
 
   if(!o){
    content.innerHTML='<p>No officer with that ID.</p>';
