@@ -21,7 +21,7 @@ SOURCE_URL = (
 )
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "files"
-MANIFEST_FILE = OUTPUT_DIR / ".scraper-manifest.json"
+MANIFEST_FILE = OUTPUT_DIR / "manifest.json"
 
 HEADERS = {
     "User-Agent": "BlueLedgerCrimeStatsScraper/1.0 "
