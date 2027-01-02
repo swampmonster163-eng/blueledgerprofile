@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -48,61 +49,16 @@ td a:hover{text-decoration:underline}
 #more{display:block;margin:14px auto;padding:10px 22px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--blue);font:inherit;font-weight:700;cursor:pointer}
 [hidden],#more[hidden]{display:none!important}
 
-/* DIRECTORY SEARCH */
 .directory-search{position:relative;margin:0 0 20px;max-width:680px}
 .directory-search label{display:block;font-weight:700;margin-bottom:6px}
-.directory-search input{
- width:100%;
- padding:12px 14px;
- border:1px solid var(--line);
- border-radius:6px;
- background:var(--card);
- color:var(--ink);
- font:inherit;
-}
+.directory-search input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
 .directory-search input:focus{outline:2px solid var(--blue);outline-offset:1px}
-.search-suggestions{
- position:absolute;
- top:100%;
- left:0;
- right:0;
- z-index:10;
- margin:4px 0 0;
- padding:4px 0;
- list-style:none;
- background:var(--card);
- border:1px solid var(--line);
- border-radius:6px;
- box-shadow:0 8px 22px rgba(0,0,0,.12);
- max-height:320px;
- overflow:auto;
-}
+.search-suggestions{position:absolute;top:100%;left:0;right:0;z-index:10;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 22px rgba(0,0,0,.12);max-height:320px;overflow:auto}
 .search-suggestions[hidden]{display:none}
 .search-suggestions li{margin:0;padding:0}
-.search-suggestions button{
- display:flex;
- width:100%;
- align-items:center;
- justify-content:space-between;
- gap:12px;
- padding:10px 12px;
- border:0;
- background:transparent;
- color:var(--ink);
- font:inherit;
- text-align:left;
- cursor:pointer;
-}
-.search-suggestions button:hover,
-.search-suggestions button[aria-selected="true"]{background:var(--bg)}
-.suggestion-type{
- flex:none;
- color:var(--mute);
- font-size:.78rem;
- font-weight:700;
- text-transform:uppercase;
- letter-spacing:.04em;
-}
+.search-suggestions button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.search-suggestions button:hover,.search-suggestions button[aria-selected="true"]{background:var(--bg)}
+.suggestion-type{flex:none;color:var(--mute);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .search-empty{padding:10px 12px;color:var(--mute);font-size:.9rem}
 
 @media(max-width:650px){
@@ -122,48 +78,38 @@ td a:hover{text-decoration:underline}
  <h1>Overtime Directory</h1>
  <p class="intro">Browse officer payroll information by rank or command.</p>
 
- <!-- SEARCH -->
  <div class="directory-search">
   <label for="directory-search-input">Search ranks or commands</label>
-
-  <input
-   id="directory-search-input"
-   type="search"
+  <input id="directory-search-input" type="search"
    placeholder="Start typing a rank or command..."
-   autocomplete="off"
-   role="combobox"
-   aria-autocomplete="list"
-   aria-expanded="false"
-   aria-controls="directory-search-suggestions"
-  >
-
-  <ul
-   class="search-suggestions"
+   autocomplete="off" role="combobox"
+   aria-autocomplete="list" aria-expanded="false"
+   aria-controls="directory-search-suggestions">
+  <ul class="search-suggestions"
    id="directory-search-suggestions"
-   role="listbox"
-   hidden
-  ></ul>
+   role="listbox" hidden></ul>
  </div>
 
  <div class="columns">
 
   <section class="panel">
-    <div class="panel-heading">
-      <h2>Officers by Command</h2>
-      <small id="command-count"></small>
-    </div>
-    <ul class="category-list" id="command-list"></ul>
+   <div class="panel-heading">
+    <h2>Officers by Command</h2>
+    <small id="command-count"></small>
+   </div>
+   <ul class="category-list" id="command-list"></ul>
   </section>
 
   <section class="panel">
-    <div class="panel-heading">
-      <h2>Officers by Rank</h2>
-      <small id="rank-count"></small>
-    </div>
-    <ul class="category-list" id="rank-list"></ul>
+   <div class="panel-heading">
+    <h2>Officers by Rank</h2>
+    <small id="rank-count"></small>
+   </div>
+   <ul class="category-list" id="rank-list"></ul>
   </section>
 
-</div>
+ </div>
+</div><!-- IMPORTANT: Close directory-view here -->
 
 <div id="results-view" hidden>
 
@@ -231,6 +177,7 @@ let direction=1;
 let limit=100;
 
 async function getJSON(file){
+
  const r=await fetch('./data/'+file,{
   cache:'no-store'
  });
@@ -241,7 +188,13 @@ async function getJSON(file){
   );
  }
 
- return r.json();
+ try{
+  return await r.json();
+ }catch(e){
+  throw new Error(
+   'data/'+file+' contains invalid JSON: '+e.message
+  );
+ }
 }
 
 function element(tag,text){
@@ -250,60 +203,56 @@ function element(tag,text){
  return e;
 }
 
-/*
- NEW DATA FORMAT:
+/* Normalize category names before comparing them. */
 
- officers.json contains objects:
- {
-   name,
-   rank,
-   command,
-   taxid,
-   total,
-   base,
-   regular,
-   hours,
-   ot,
-   other
- }
-
- Convert those objects into the original table row format:
- name, total, base, regular, OT hours, OT paid, other, tax ID
-*/
+function normalizeCategory(value){
+ return String(value??'')
+  .normalize('NFKC')
+  .trim()
+  .replace(/\s+/g,' ')
+  .toLocaleLowerCase();
+}
 
 function convertOfficer(officer){
  return [
-  officer.name || '',
-  officer.total ?? null,
-  officer.base ?? null,
-  officer.regular ?? null,
-  officer.hours ?? null,
-  officer.ot ?? null,
-  officer.other ?? null,
-  officer.taxid || ''
+  officer.name||'',
+  officer.total??null,
+  officer.base??null,
+  officer.regular??null,
+  officer.hours??null,
+  officer.ot??null,
+  officer.other??null,
+  officer.taxid||''
  ];
 }
 
 function render(){
+
  const body=document.createDocumentFragment();
 
  for(const row of rows.slice(0,limit)){
+
   const tr=element('tr');
 
   labels.forEach((_,i)=>{
+
    const v=row[i];
    const td=element('td');
 
    if(i===0&&row[7]){
+
     const a=element('a',v);
     a.href='./index.html#o='+encodeURIComponent(row[7]);
     td.append(a);
+
    }else{
+
     td.textContent=
-     v===null?'—':
+     v===null||v===undefined?'—':
      i===0?v:
-     i===4?number.format(v):
-     dollars.format(v);
+     i===4?number.format(Number(v)):
+     dollars.format(Number(v));
+
    }
 
    tr.append(td);
@@ -323,24 +272,29 @@ function render(){
 }
 
 function sort(){
+
  const i=sortColumn;
 
  rows.sort((a,b)=>{
+
   if(a[i]===null||b[i]===null){
    return (a[i]===null)-(b[i]===null);
   }
 
-  return (
-   (i?a[i]-b[i]:collator.compare(a[i],b[i]))*
-   direction
-  );
+  if(i===0){
+   return collator.compare(a[i],b[i])*direction;
+  }
+
+  return (Number(a[i])-Number(b[i]))*direction;
  });
 }
 
 function headers(){
+
  $('table-headers').replaceChildren();
 
  labels.forEach((label,i)=>{
+
   const th=element('th');
   const button=element('button',label);
   const mark=element('span');
@@ -350,9 +304,11 @@ function headers(){
   button.append(mark);
 
   button.onclick=()=>{
+
    direction=sortColumn===i?-direction:1;
    sortColumn=i;
    limit=100;
+
    sort();
    render();
   };
@@ -363,9 +319,11 @@ function headers(){
 }
 
 function list(items,type,target){
+
  const f=document.createDocumentFragment();
 
  for(const c of items){
+
   const li=element('li');
   const a=element('a');
   const count=element('span',c.count+' ›');
@@ -378,11 +336,7 @@ function list(items,type,target){
 
   count.className='arrow';
 
-  a.append(
-   element('span',c.name),
-   count
-  );
-
+  a.append(element('span',c.name),count);
   li.append(a);
   f.append(li);
  }
@@ -390,9 +344,7 @@ function list(items,type,target){
  $(target).replaceChildren(f);
 }
 
-/* =====================================
-   DIRECTORY AUTOCOMPLETE SEARCH
-===================================== */
+/* DIRECTORY AUTOCOMPLETE */
 
 function setupDirectorySearch(){
 
@@ -410,6 +362,7 @@ function setupDirectorySearch(){
  }
 
  function choose(item){
+
   if(!item)return;
 
   location.href='./overtime-directory.html?'+
@@ -427,30 +380,20 @@ function setupDirectorySearch(){
 
    const selected=i===activeIndex;
 
-   button.setAttribute(
-    'aria-selected',
-    String(selected)
-   );
+   button.setAttribute('aria-selected',String(selected));
 
    if(selected){
-    input.setAttribute(
-     'aria-activedescendant',
-     button.id
-    );
-
-    button.scrollIntoView({
-     block:'nearest'
-    });
+    input.setAttribute('aria-activedescendant',button.id);
+    button.scrollIntoView({block:'nearest'});
    }
   });
  }
 
  function update(){
 
-  const query=input.value.trim().toLocaleLowerCase();
+  const query=normalizeCategory(input.value);
 
   dropdown.replaceChildren();
-
   suggestions=[];
   activeIndex=-1;
 
@@ -459,37 +402,23 @@ function setupDirectorySearch(){
    return;
   }
 
-  /*
-   Search both rank and command names
-   directly from index.json.
-  */
-
   const categories=[
-
    ...indexData.rank.map(item=>({
     name:item.name,
     type:'rank'
    })),
-
    ...indexData.command.map(item=>({
     name:item.name,
     type:'command'
    }))
-
   ];
 
   const matches=categories
-
-   .filter(item=>
-    String(item.name||'')
-     .toLocaleLowerCase()
-     .includes(query)
-   )
-
+   .filter(item=>normalizeCategory(item.name).includes(query))
    .sort((a,b)=>{
 
-    const an=a.name.toLocaleLowerCase();
-    const bn=b.name.toLocaleLowerCase();
+    const an=normalizeCategory(a.name);
+    const bn=normalizeCategory(b.name);
 
     const aStarts=an.startsWith(query)?0:1;
     const bStarts=bn.startsWith(query)?0:1;
@@ -497,23 +426,16 @@ function setupDirectorySearch(){
     return aStarts-bStarts||
      (a.type===b.type?
       collator.compare(a.name,b.name):
-      a.type==='rank'?-1:1
-     );
+      a.type==='rank'?-1:1);
    })
-
    .slice(0,12);
 
   suggestions=matches;
 
   if(!matches.length){
 
-   const li=element(
-    'li',
-    'No matching ranks or commands'
-   );
-
+   const li=element('li','No matching ranks or commands');
    li.className='search-empty';
-
    dropdown.append(li);
 
   }else{
@@ -535,35 +457,22 @@ function setupDirectorySearch(){
 
     button.append(name,type);
 
-    button.addEventListener(
-     'mousedown',
-     event=>event.preventDefault()
-    );
+    button.addEventListener('mousedown',event=>{
+     event.preventDefault();
+    });
 
-    button.addEventListener(
-     'click',
-     ()=>choose(item)
-    );
+    button.addEventListener('click',()=>choose(item));
 
     li.append(button);
     dropdown.append(li);
-
    });
   }
 
   dropdown.hidden=false;
-
-  input.setAttribute(
-   'aria-expanded',
-   'true'
-  );
+  input.setAttribute('aria-expanded','true');
  }
 
- /* Update suggestions while typing. */
-
  input.addEventListener('input',update);
-
- /* Keyboard navigation. */
 
  input.addEventListener('keydown',event=>{
 
@@ -574,11 +483,7 @@ function setupDirectorySearch(){
    event.preventDefault();
 
    if(suggestions.length){
-    activeIndex=Math.min(
-     activeIndex+1,
-     suggestions.length-1
-    );
-
+    activeIndex=Math.min(activeIndex+1,suggestions.length-1);
     highlight();
    }
 
@@ -587,11 +492,7 @@ function setupDirectorySearch(){
    event.preventDefault();
 
    if(suggestions.length){
-    activeIndex=Math.max(
-     activeIndex-1,
-     0
-    );
-
+    activeIndex=Math.max(activeIndex-1,0);
     highlight();
    }
 
@@ -600,7 +501,6 @@ function setupDirectorySearch(){
    if(activeIndex>=0&&suggestions[activeIndex]){
     event.preventDefault();
     choose(suggestions[activeIndex]);
-
    }else if(suggestions.length===1){
     event.preventDefault();
     choose(suggestions[0]);
@@ -611,39 +511,38 @@ function setupDirectorySearch(){
    close();
 
   }
-
  });
-
- /* Close dropdown when clicking away. */
 
  input.addEventListener('blur',()=>{
   setTimeout(close,120);
  });
-
 }
+
+/* DISPLAY SELECTED RANK OR COMMAND */
 
 function showResults(type,value){
 
- const category=value.toLowerCase();
+ if(type!=='rank'&&type!=='command'){
+  throw new Error('Invalid directory category: '+type);
+ }
 
- /*
- Filter the shared officers.json file instead of loading
- a separate JSON file for each rank or command.
- */
+ const category=normalizeCategory(value);
 
  const filtered=allOfficers.filter(officer=>{
-  const field=String(officer[type]||'').toLowerCase();
-  return field===category;
+  return normalizeCategory(officer[type])===category;
  });
 
  if(!filtered.length){
-  throw new Error('No officers were found for this '+type+'.');
+  throw new Error(
+   'No officers found for '+type+': "'+value+
+   '". Check whether the category name matches the officer records.'
+  );
  }
 
  rows=filtered.map(convertOfficer);
 
  const entry=indexData[type].find(
-  c=>c.name.toLowerCase()===category
+  c=>normalizeCategory(c.name)===category
  );
 
  $('results-title').textContent=entry?entry.name:value;
@@ -656,8 +555,8 @@ function showResults(type,value){
  $('results-count').textContent=
   filtered.length.toLocaleString()+' officers';
 
- const matched=filtered.filter(
-  officer=>officer.total!==null
+ const matched=filtered.filter(officer=>
+  officer.total!==null&&officer.total!==undefined
  ).length;
 
  $('payroll-notice').textContent=
@@ -684,11 +583,11 @@ $('more').onclick=()=>{
  render();
 };
 
+/* INITIALIZE DIRECTORY */
+
 async function start(){
 
  try{
-
-  // Load the category index.
 
   indexData=await getJSON('index.json');
 
@@ -709,24 +608,20 @@ async function start(){
    value!==null
   ){
 
-   // Load the shared officer file.
-
    allOfficers=await getJSON('officers.json');
 
    if(!Array.isArray(allOfficers)){
-    throw new Error('officers.json must contain an array of officers.');
+    throw new Error(
+     'officers.json must contain an array of officers.'
+    );
    }
 
    showResults(type,value);
 
   }else{
 
-   // Only load the small index file on the main directory page.
-
-   list(indexData.rank,'rank','rank-list');
    list(indexData.command,'command','command-list');
-
-   // Activate autocomplete after the index loads.
+   list(indexData.rank,'rank','rank-list');
 
    setupDirectorySearch();
 
@@ -737,20 +632,18 @@ async function start(){
     indexData.command.length+' commands';
 
    $('directory-view').hidden=false;
-
   }
 
   $('status').hidden=true;
 
  }catch(e){
 
-  console.error(e);
+  console.error('Directory error:',e);
 
   $('status').textContent=
    'Unable to load directory: '+e.message;
 
  }
-
 }
 
 start();
