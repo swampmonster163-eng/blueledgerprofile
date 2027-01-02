@@ -1,0 +1,317 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Ledger | Crime Statistics</title>
+<!-- BLUE LEDGER BUILD: v1.0.0 | LAST UPDATED: January 2, 2027 -->
+
+<style>
+:root{
+ color-scheme:light;
+ --bg:#f5f7fa;
+ --card:#fff;
+ --ink:#142033;
+ --mute:#5a6679;
+ --line:#d5dce6;
+ --blue:#1d4f91;
+ --gold:#d39b22;
+ --green:#6f9c8d;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  color-scheme:dark;
+  --bg:#0e1726;
+  --card:#162236;
+  --ink:#e8eef7;
+  --mute:#9fadc2;
+  --line:#2b3a54;
+  --blue:#8db8f2;
+  --gold:#d8b15e;
+  --green:#83b4a3;
+ }
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--ink);
+ font:16px/1.5 system-ui,sans-serif;
+}
+.build-info{
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px 16px;
+ margin:0 0 14px;
+ padding:8px 10px;
+ border:1px solid var(--line);
+ border-radius:5px;
+ color:var(--mute);
+ background:var(--card);
+ font-size:.78rem;
+}
+.build-info strong{color:var(--ink)}
+main{
+ max-width:720px;
+ margin:auto;
+ padding:20px 16px;
+}
+a{color:var(--blue)}
+.brand{
+ display:inline-block;
+ font-size:1.1rem;
+ font-weight:800;
+ text-decoration:none;
+ color:var(--ink);
+ margin-bottom:12px;
+}
+form{
+ display:flex;
+ gap:8px;
+ margin-bottom:12px;
+}
+input,button{
+ font:inherit;
+ padding:10px 12px;
+ border:1px solid var(--line);
+ border-radius:5px;
+}
+input{
+ min-width:0;
+ flex:1;
+ background:var(--card);
+ color:var(--ink);
+}
+button{
+ background:var(--blue);
+ color:white;
+ border-color:var(--blue);
+ cursor:pointer;
+ font-weight:600;
+}
+nav{
+ display:flex;
+ gap:10px;
+ flex-wrap:wrap;
+ margin:10px 0 20px;
+}
+nav a{
+ display:inline-block;
+ background:var(--blue);
+ color:white;
+ text-decoration:none;
+ padding:9px 13px;
+ border-radius:5px;
+ font-weight:700;
+}
+nav a:hover{opacity:.85}
+h1{
+ margin:18px 0 4px;
+ font-size:1.6rem;
+}
+h2{
+ font-size:1rem;
+ margin:0;
+}
+p{
+ color:var(--mute);
+ margin:4px 0 12px;
+}
+.section{
+ margin-top:26px;
+}
+.section-heading{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ border-bottom:2px solid var(--line);
+ padding-bottom:8px;
+ margin-bottom:10px;
+}
+.section-heading h2{
+ font-size:1.15rem;
+}
+.section-heading small{
+ color:var(--mute);
+ font-size:.8rem;
+}
+ol{
+ list-style:none;
+ padding:0;
+ margin:0;
+}
+.ranking-list li{
+ background:var(--card);
+ border-bottom:1px solid var(--line);
+ padding:12px;
+}
+.ranking-name{
+ display:flex;
+ align-items:flex-start;
+ gap:9px;
+}
+.rank-number{
+ color:var(--blue);
+ font-weight:800;
+ min-width:24px;
+}
+.ranking-name a{
+ font-weight:700;
+ text-decoration:none;
+}
+.ranking-name a:hover{text-decoration:underline}
+.ranking-name strong{font-weight:700}
+small{
+ color:var(--mute);
+}
+dl{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:4px 16px;
+ margin:8px 0 0;
+ font-variant-numeric:tabular-nums;
+}
+dl div{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+}
+dt{color:var(--mute)}
+dd{margin:0;text-align:right}
+.key{
+ font-weight:700;
+ color:var(--blue);
+}
+.status{
+ color:var(--mute);
+ font-size:.9rem;
+}
+.pay-year-tabs{
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px;
+ margin:12px 0;
+}
+.pay-year-tab{
+ background:var(--card);
+ color:var(--blue);
+ border:1px solid var(--line);
+ border-radius:5px;
+ padding:7px 12px;
+ font:inherit;
+ font-weight:700;
+ cursor:pointer;
+}
+.pay-year-tab[aria-selected="true"]{
+ background:var(--blue);
+ color:#fff;
+ border-color:var(--blue);
+}
+.pay-year-panel[hidden]{display:none}
+.dashboard-grid{
+ display:grid;
+ grid-template-columns:1fr;
+ gap:4px;
+}
+.profile-result{
+ background:var(--card);
+ border-bottom:1px solid var(--line);
+ padding:12px;
+}
+.profile-result a{
+ font-weight:700;
+}
+.profile-result small{
+ display:block;
+}
+.profile-heading{
+ border-bottom:2px solid var(--line);
+ padding-bottom:8px;
+ margin-top:20px;
+}
+.scroll{overflow-x:auto}
+table{
+ border-collapse:collapse;
+ width:100%;
+ font-size:.9rem;
+}
+th,td{
+ text-align:left;
+ vertical-align:top;
+ padding:.45rem;
+ border-bottom:1px solid var(--line);
+}
+.total{
+ font-size:2.5rem;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+.bar{
+ display:flex;
+ height:1.8rem;
+ overflow:hidden;
+ border-radius:3px;
+}
+ul.pay-breakdown{
+ list-style:none;
+ padding:0;
+}
+ul.pay-breakdown li{
+ display:flex;
+ gap:8px;
+ align-items:center;
+ border-bottom:1px solid var(--line);
+ padding:7px 0;
+}
+ul.pay-breakdown li span:last-child{margin-left:auto}
+.color-key{
+ width:12px;
+ height:12px;
+ display:inline-block;
+}
+details{
+ border-bottom:1px solid var(--line);
+ padding:12px 0;
+}
+summary{
+ cursor:pointer;
+ color:var(--blue);
+ font-weight:700;
+}
+@media(max-width:480px){
+ dl{grid-template-columns:1fr}
+ form{flex-wrap:wrap}
+ form input{width:100%;flex-basis:100%}
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<div class="build-info" aria-label="Page build information">
+ <span><strong>Build:</strong> v1.0.0</span>
+ <span><strong>Last updated:</strong> January 2, 2027</span>
+</div>
+
+<a class="brand" href="./index.html">Blue Ledger</a>
+
+<form id="search-form">
+<input id="q" placeholder="Name, shield number, or TaxID" aria-label="Name, shield number, or TaxID">
+<button type="submit">Search</button>
+</form>
+
+<nav>
+<a href="./overtime.html">Overtime Rankings</a>
+<a href="./overtime-directory.html">Overtime Directory</a>
+<a href="./directory.html">Officer Directory</a>
+<a href="./crime_stats.html">Crime Statistics</a>
+</nav>
+
+<div id="content"></div>
+
+</main>
+</body>
+</html>
