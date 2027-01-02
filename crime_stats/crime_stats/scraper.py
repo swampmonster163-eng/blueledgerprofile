@@ -169,28 +169,17 @@ def convert_workbook(session, name, url):
     return generated_files
 
 
+
 def cleanup_old_files(current_files):
-    """Remove previously generated CSVs no longer on the source page."""
-
-    previous_files = set()
-
-    if MANIFEST_FILE.exists():
-        try:
-            previous_files = set(
-                json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
-            )
-        except (ValueError, OSError):
-            print("Warning: Previous manifest could not be read.")
+    """Remove all previously generated CSVs not in the new dataset."""
 
     current_files = set(current_files)
 
-    for filename in previous_files - current_files:
+    for old_path in OUTPUT_DIR.glob("*.csv"):
 
-        old_path = OUTPUT_DIR / filename
-
-        if old_path.parent == OUTPUT_DIR and old_path.is_file():
+        if old_path.name not in current_files:
             old_path.unlink()
-            print(f"Removed obsolete generated file: {filename}")
+            print(f"Removed old file: {old_path.name}")
 
     MANIFEST_FILE.write_text(
         json.dumps(sorted(current_files), indent=2),
