@@ -1,317 +1,1630 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101d35">
+
 <title>Blue Ledger | Crime Statistics</title>
-<!-- BLUE LEDGER BUILD: v1.0.0 | LAST UPDATED: January 2, 2027 -->
+
+<!--
+BLUE LEDGER
+Crime Statistics Dashboard
+Build v1.1.0
+January 2, 2027
+-->
 
 <style>
-:root{
- color-scheme:light;
- --bg:#f5f7fa;
- --card:#fff;
- --ink:#142033;
- --mute:#5a6679;
- --line:#d5dce6;
- --blue:#1d4f91;
- --gold:#d39b22;
- --green:#6f9c8d;
+:root {
+    color-scheme: light;
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface2: #f8faff;
+    --text: #18243a;
+    --muted: #748197;
+    --border: #e4e9f1;
+    --blue: #173b70;
+    --blue2: #24569a;
+    --blue-light: #eaf1fb;
+    --green: #16845b;
+    --green-bg: #e9f7f0;
+    --red: #c34b4b;
+    --red-bg: #fff0f0;
+    --shadow: 0 4px 18px rgba(22, 40, 70, .055);
 }
-@media(prefers-color-scheme:dark){
- :root{
-  color-scheme:dark;
-  --bg:#0e1726;
-  --card:#162236;
-  --ink:#e8eef7;
-  --mute:#9fadc2;
-  --line:#2b3a54;
-  --blue:#8db8f2;
-  --gold:#d8b15e;
-  --green:#83b4a3;
- }
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101725;
+    --surface: #182337;
+    --surface2: #1d2b41;
+    --text: #edf2fa;
+    --muted: #9baac0;
+    --border: #2a3a53;
+    --blue: #8db7f2;
+    --blue2: #a9cbfa;
+    --blue-light: #233854;
+    --green: #66d6a5;
+    --green-bg: #183c32;
+    --red: #ff9999;
+    --red-bg: #482a32;
+    --shadow: 0 4px 18px rgba(0, 0, 0, .15);
 }
-*{box-sizing:border-box}
-body{
- margin:0;
- background:var(--bg);
- color:var(--ink);
- font:16px/1.5 system-ui,sans-serif;
+
+* {
+    box-sizing: border-box;
 }
-.build-info{
- display:flex;
- flex-wrap:wrap;
- gap:6px 16px;
- margin:0 0 14px;
- padding:8px 10px;
- border:1px solid var(--line);
- border-radius:5px;
- color:var(--mute);
- background:var(--card);
- font-size:.78rem;
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
 }
-.build-info strong{color:var(--ink)}
-main{
- max-width:720px;
- margin:auto;
- padding:20px 16px;
+
+a {
+    color: inherit;
+    text-decoration: none;
 }
-a{color:var(--blue)}
-.brand{
- display:inline-block;
- font-size:1.1rem;
- font-weight:800;
- text-decoration:none;
- color:var(--ink);
- margin-bottom:12px;
+
+button, input {
+    font: inherit;
 }
-form{
- display:flex;
- gap:8px;
- margin-bottom:12px;
+
+button {
+    cursor: pointer;
 }
-input,button{
- font:inherit;
- padding:10px 12px;
- border:1px solid var(--line);
- border-radius:5px;
+
+header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
 }
-input{
- min-width:0;
- flex:1;
- background:var(--card);
- color:var(--ink);
+
+.header-inner {
+    max-width: 1120px;
+    margin: auto;
+    padding: 17px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
 }
-button{
- background:var(--blue);
- color:white;
- border-color:var(--blue);
- cursor:pointer;
- font-weight:600;
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
 }
-nav{
- display:flex;
- gap:10px;
- flex-wrap:wrap;
- margin:10px 0 20px;
+
+.brand-mark {
+    width: 37px;
+    height: 37px;
+    border-radius: 9px;
+    background: #173b70;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    font-weight: 800;
 }
-nav a{
- display:inline-block;
- background:var(--blue);
- color:white;
- text-decoration:none;
- padding:9px 13px;
- border-radius:5px;
- font-weight:700;
+
+.brand-name {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.5px;
+    color: var(--text);
 }
-nav a:hover{opacity:.85}
-h1{
- margin:18px 0 4px;
- font-size:1.6rem;
+
+.brand-subtitle {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
 }
-h2{
- font-size:1rem;
- margin:0;
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
-p{
- color:var(--mute);
- margin:4px 0 12px;
+
+.header-link, .theme-button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 650;
 }
-.section{
- margin-top:26px;
+
+.header-link:hover, .theme-button:hover {
+    background: var(--surface2);
 }
-.section-heading{
- display:flex;
- align-items:center;
- justify-content:space-between;
- gap:10px;
- border-bottom:2px solid var(--line);
- padding-bottom:8px;
- margin-bottom:10px;
+
+main {
+    width: min(1120px, calc(100% - 36px));
+    margin: 27px auto 60px;
 }
-.section-heading h2{
- font-size:1.15rem;
+
+.page-heading {
+    margin-bottom: 23px;
 }
-.section-heading small{
- color:var(--mute);
- font-size:.8rem;
+
+.eyebrow {
+    color: var(--blue2);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
 }
-ol{
- list-style:none;
- padding:0;
- margin:0;
+
+h1 {
+    font-size: 27px;
+    line-height: 1.2;
+    letter-spacing: -.7px;
+    margin: 0 0 7px;
 }
-.ranking-list li{
- background:var(--card);
- border-bottom:1px solid var(--line);
- padding:12px;
+
+.page-description {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
 }
-.ranking-name{
- display:flex;
- align-items:flex-start;
- gap:9px;
+
+.panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
 }
-.rank-number{
- color:var(--blue);
- font-weight:800;
- min-width:24px;
+
+.directory-toolbar {
+    padding: 15px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 17px;
 }
-.ranking-name a{
- font-weight:700;
- text-decoration:none;
+
+.search-wrap {
+    flex: 1;
+    position: relative;
 }
-.ranking-name a:hover{text-decoration:underline}
-.ranking-name strong{font-weight:700}
-small{
- color:var(--mute);
+
+.search-wrap input {
+    width: 100%;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 11px 13px 11px 37px;
+    border-radius: 8px;
+    outline: none;
+    font-size: 13px;
 }
-dl{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:4px 16px;
- margin:8px 0 0;
- font-variant-numeric:tabular-nums;
+
+.search-wrap input:focus {
+    border-color: var(--blue2);
 }
-dl div{
- display:flex;
- justify-content:space-between;
- gap:8px;
+
+.search-icon {
+    position: absolute;
+    left: 13px;
+    top: 10px;
+    color: var(--muted);
 }
-dt{color:var(--mute)}
-dd{margin:0;text-align:right}
-.key{
- font-weight:700;
- color:var(--blue);
+
+.report-count {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
 }
-.status{
- color:var(--mute);
- font-size:.9rem;
+
+.directory-section {
+    margin-bottom: 23px;
 }
-.pay-year-tabs{
- display:flex;
- flex-wrap:wrap;
- gap:6px;
- margin:12px 0;
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
 }
-.pay-year-tab{
- background:var(--card);
- color:var(--blue);
- border:1px solid var(--line);
- border-radius:5px;
- padding:7px 12px;
- font:inherit;
- font-weight:700;
- cursor:pointer;
+
+.section-heading h2 {
+    font-size: 15px;
+    margin: 0;
+    letter-spacing: -.2px;
 }
-.pay-year-tab[aria-selected="true"]{
- background:var(--blue);
- color:#fff;
- border-color:var(--blue);
+
+.section-count {
+    font-size: 11px;
+    color: var(--muted);
 }
-.pay-year-panel[hidden]{display:none}
-.dashboard-grid{
- display:grid;
- grid-template-columns:1fr;
- gap:4px;
+
+.report-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
 }
-.profile-result{
- background:var(--card);
- border-bottom:1px solid var(--line);
- padding:12px;
+
+.report-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: border-color .15s, transform .15s, background .15s;
+    min-width: 0;
 }
-.profile-result a{
- font-weight:700;
+
+.report-card:hover {
+    border-color: var(--blue2);
+    background: var(--surface2);
+    transform: translateY(-1px);
 }
-.profile-result small{
- display:block;
+
+.report-card strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
 }
-.profile-heading{
- border-bottom:2px solid var(--line);
- padding-bottom:8px;
- margin-top:20px;
+
+.report-type {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 3px;
 }
-.scroll{overflow-x:auto}
-table{
- border-collapse:collapse;
- width:100%;
- font-size:.9rem;
+
+.report-arrow {
+    color: var(--blue2);
+    font-size: 18px;
+    flex-shrink: 0;
 }
-th,td{
- text-align:left;
- vertical-align:top;
- padding:.45rem;
- border-bottom:1px solid var(--line);
+
+.empty-state {
+    color: var(--muted);
+    padding: 25px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    grid-column: 1 / -1;
 }
-.total{
- font-size:2.5rem;
- font-weight:800;
- font-variant-numeric:tabular-nums;
+
+.hidden {
+    display: none !important;
 }
-.bar{
- display:flex;
- height:1.8rem;
- overflow:hidden;
- border-radius:3px;
+
+/* Dashboard */
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 17px;
+    flex-wrap: wrap;
 }
-ul.pay-breakdown{
- list-style:none;
- padding:0;
+
+.breadcrumb button {
+    border: 0;
+    background: transparent;
+    color: var(--blue2);
+    padding: 0;
+    font-weight: 700;
 }
-ul.pay-breakdown li{
- display:flex;
- gap:8px;
- align-items:center;
- border-bottom:1px solid var(--line);
- padding:7px 0;
+
+.dashboard-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    margin-bottom: 18px;
 }
-ul.pay-breakdown li span:last-child{margin-left:auto}
-.color-key{
- width:12px;
- height:12px;
- display:inline-block;
+
+.dashboard-heading h1 {
+    margin-bottom: 5px;
 }
-details{
- border-bottom:1px solid var(--line);
- padding:12px 0;
+
+.report-meta {
+    color: var(--muted);
+    font-size: 12px;
 }
-summary{
- cursor:pointer;
- color:var(--blue);
- font-weight:700;
+
+.back-button {
+    border: 1px solid var(--border);
+    color: var(--text);
+    background: var(--surface);
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
 }
-@media(max-width:480px){
- dl{grid-template-columns:1fr}
- form{flex-wrap:wrap}
- form input{width:100%;flex-basis:100%}
+
+.back-button:hover {
+    background: var(--surface2);
+}
+
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.metric-card {
+    padding: 16px;
+    min-width: 0;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 650;
+    margin-bottom: 8px;
+}
+
+.metric-value {
+    font-size: 27px;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -.8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-comparison {
+    margin-top: 7px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.change {
+    font-weight: 750;
+}
+
+.change.down {
+    color: var(--green);
+}
+
+.change.up {
+    color: var(--red);
+}
+
+.change.neutral {
+    color: var(--muted);
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1.15fr .85fr;
+    gap: 15px;
+    align-items: start;
+    margin-bottom: 15px;
+}
+
+.panel-heading {
+    padding: 16px 17px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-heading h2 {
+    font-size: 14px;
+    margin: 0;
+}
+
+.panel-heading p {
+    color: var(--muted);
+    font-size: 11px;
+    margin: 4px 0 0;
+}
+
+.panel-body {
+    padding: 16px 17px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+th {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+    font-weight: 750;
+    text-align: right;
+    padding: 10px 9px;
+    background: var(--surface2);
+}
+
+td {
+    padding: 10px 9px;
+    border-top: 1px solid var(--border);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+th:first-child, td:first-child {
+    text-align: left;
+}
+
+tr.total-row td {
+    font-weight: 800;
+    background: var(--surface2);
+}
+
+.bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.bar-item {
+    min-width: 0;
+}
+
+.bar-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+    font-size: 11px;
+}
+
+.bar-label {
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bar-value {
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+.bar-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 20px;
+    background: var(--surface2);
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: #376ba8;
+    border-radius: 20px;
+}
+
+.historical-panel {
+    margin-bottom: 15px;
+}
+
+.historical-note {
+    color: var(--muted);
+    font-size: 11px;
+    padding: 0 17px 14px;
+}
+
+.disclaimer {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.6;
+    margin-top: 17px;
+}
+
+.status {
+    padding: 17px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+footer {
+    border-top: 1px solid var(--border);
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+@media (max-width: 760px) {
+    .report-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    main {
+        width: calc(100% - 24px);
+        margin-top: 20px;
+    }
+
+    .header-inner {
+        padding: 13px 12px;
+    }
+
+    .brand-name {
+        font-size: 16px;
+    }
+
+    .header-link {
+        display: none;
+    }
+
+    h1 {
+        font-size: 23px;
+    }
+
+    .report-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .directory-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-count {
+        text-align: right;
+    }
+
+    .metric-card {
+        padding: 13px;
+    }
+
+    .metric-value {
+        font-size: 23px;
+    }
+
+    .dashboard-heading {
+        flex-direction: column;
+    }
 }
 </style>
 </head>
 
 <body>
+
+<header>
+    <div class="header-inner">
+        <a class="brand" href="./index.html">
+            <div class="brand-mark">B</div>
+            <div>
+                <div class="brand-name">Blue Ledger</div>
+                <div class="brand-subtitle">Public Data Explorer</div>
+            </div>
+        </a>
+
+        <div class="header-actions">
+            <a class="header-link" href="./index.html">Home</a>
+            <a class="header-link" href="./overtime.html">Overtime</a>
+            <button class="theme-button" id="themeButton"
+                onclick="toggleTheme()">☾</button>
+        </div>
+    </div>
+</header>
+
 <main>
 
-<div class="build-info" aria-label="Page build information">
- <span><strong>Build:</strong> v1.0.0</span>
- <span><strong>Last updated:</strong> January 2, 2027</span>
-</div>
+    <!-- DIRECTORY -->
 
-<a class="brand" href="./index.html">Blue Ledger</a>
+    <section id="directoryView">
 
-<form id="search-form">
-<input id="q" placeholder="Name, shield number, or TaxID" aria-label="Name, shield number, or TaxID">
-<button type="submit">Search</button>
-</form>
+        <div class="page-heading">
+            <div class="eyebrow">NYPD · CompStat</div>
+            <h1>Crime Statistics</h1>
+            <p class="page-description">
+                Browse borough and precinct crime reports published
+                by the New York City Police Department.
+            </p>
+        </div>
 
-<nav>
-<a href="./overtime.html">Overtime Rankings</a>
-<a href="./overtime-directory.html">Overtime Directory</a>
-<a href="./directory.html">Officer Directory</a>
-<a href="./crime_stats.html">Crime Statistics</a>
-</nav>
+        <div class="panel directory-toolbar">
+            <div class="search-wrap">
+                <span class="search-icon">⌕</span>
+                <input
+                    type="search"
+                    id="reportSearch"
+                    placeholder="Search boroughs or precincts..."
+                    autocomplete="off">
+            </div>
+            <div class="report-count" id="reportCount">
+                Loading reports...
+            </div>
+        </div>
 
-<div id="content"></div>
+        <div class="directory-section">
+            <div class="section-heading">
+                <h2>Borough Reports</h2>
+                <span class="section-count" id="boroughCount"></span>
+            </div>
+            <div class="report-grid" id="boroughReports"></div>
+        </div>
+
+        <div class="directory-section">
+            <div class="section-heading">
+                <h2>Precinct Reports</h2>
+                <span class="section-count" id="precinctCount"></span>
+            </div>
+            <div class="report-grid" id="precinctReports"></div>
+        </div>
+
+        <div id="directoryStatus" class="status"></div>
+
+    </section>
+
+
+    <!-- INDIVIDUAL REPORT DASHBOARD -->
+
+    <section id="dashboardView" class="hidden">
+
+        <div class="breadcrumb">
+            <button onclick="showDirectory()">Crime Statistics</button>
+            <span>›</span>
+            <span id="breadcrumbName"></span>
+        </div>
+
+        <div class="dashboard-heading">
+            <div>
+                <div class="eyebrow">NYPD · CompStat Report</div>
+                <h1 id="dashboardTitle">Report</h1>
+                <div class="report-meta" id="reportMeta"></div>
+            </div>
+
+            <button class="back-button" onclick="showDirectory()">
+                ← All Reports
+            </button>
+        </div>
+
+        <div class="metric-grid">
+
+            <div class="panel metric-card">
+                <div class="metric-label">Year-to-Date Complaints</div>
+                <div class="metric-value" id="metricYtd">—</div>
+                <div class="metric-comparison" id="metricYtdChange">—</div>
+            </div>
+
+            <div class="panel metric-card">
+                <div class="metric-label">Previous Year YTD</div>
+                <div class="metric-value" id="metricPrior">—</div>
+                <div class="metric-comparison">Same reporting period</div>
+            </div>
+
+            <div class="panel metric-card">
+                <div class="metric-label">Last 28 Days</div>
+                <div class="metric-value" id="metric28">—</div>
+                <div class="metric-comparison" id="metric28Change">—</div>
+            </div>
+
+            <div class="panel metric-card">
+                <div class="metric-label">Week to Date</div>
+                <div class="metric-value" id="metricWeek">—</div>
+                <div class="metric-comparison" id="metricWeekChange">—</div>
+            </div>
+
+        </div>
+
+
+        <div class="dashboard-grid">
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h2>Year-to-Date Crime Breakdown</h2>
+                    <p>Current year reported complaints by category</p>
+                </div>
+                <div class="panel-body">
+                    <div id="crimeBars" class="bar-list"></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h2>Major Crime Comparison</h2>
+                    <p>Current year compared with the previous year</p>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>Current</th>
+                                <th>Prior</th>
+                                <th>Change</th>
+                            </tr>
+                        </thead>
+                        <tbody id="majorCrimeTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+
+        <div class="panel historical-panel">
+            <div class="panel-heading">
+                <h2>Crime Statistics Detail</h2>
+                <p>Weekly, 28-day, and year-to-date reporting periods</p>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Crime Category</th>
+                            <th>Week</th>
+                            <th>Prior Week</th>
+                            <th>Change</th>
+                            <th>28 Days</th>
+                            <th>Prior 28 Days</th>
+                            <th>Change</th>
+                            <th>YTD</th>
+                            <th>Prior YTD</th>
+                            <th>Change</th>
+                        </tr>
+                    </thead>
+                    <tbody id="crimeTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+
+        <div class="panel historical-panel">
+            <div class="panel-heading">
+                <h2>Historical Perspective</h2>
+                <p>Complete calendar-year comparisons from the NYPD report</p>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead id="historicalHead"></thead>
+                    <tbody id="historicalBody"></tbody>
+                </table>
+            </div>
+
+            <div class="historical-note">
+                Historical figures reflect complete calendar years.
+            </div>
+        </div>
+
+
+        <div class="disclaimer">
+            Source: New York City Police Department CompStat.
+            Figures are preliminary and subject to further analysis
+            and revision. Statistics reflect NYS Penal Law definitions
+            unless otherwise noted. Percentage changes are reported
+            by the NYPD.
+        </div>
+
+    </section>
 
 </main>
+
+<footer>
+    BLUE LEDGER · PUBLIC DATA EXPLORER
+</footer>
+
+
+<script>
+"use strict";
+
+/* =========================================
+   CONFIGURATION
+========================================= */
+
+const DATA_DIRECTORY = "./crime_stats/files/";
+const MANIFEST_URL = DATA_DIRECTORY + "manifest.json";
+
+let reports = [];
+let activeReport = null;
+
+
+/* =========================================
+   CSV PARSER
+========================================= */
+
+function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let value = "";
+    let quoted = false;
+
+    text = text.replace(/^\uFEFF/, "");
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (char === '"') {
+            if (quoted && next === '"') {
+                value += '"';
+                i++;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (char === "," && !quoted) {
+            row.push(value);
+            value = "";
+        } else if ((char === "\n" || char === "\r") && !quoted) {
+            if (char === "\r" && next === "\n") i++;
+
+            row.push(value);
+
+            if (row.some(cell => cell.trim() !== "")) {
+                rows.push(row);
+            }
+
+            row = [];
+            value = "";
+        } else {
+            value += char;
+        }
+    }
+
+    if (value.length || row.length) {
+        row.push(value);
+        rows.push(row);
+    }
+
+    return rows;
+}
+
+
+/* =========================================
+   DATA HELPERS
+========================================= */
+
+function clean(value) {
+    return String(value ?? "").trim();
+}
+
+function numberValue(value) {
+    const normalized = clean(value).replace(/,/g, "");
+
+    if (!normalized || normalized.includes("***")) {
+        return null;
+    }
+
+    const result = Number(normalized);
+
+    return Number.isFinite(result) ? result : null;
+}
+
+function formatNumber(value) {
+    if (value === null || value === undefined) return "—";
+
+    return Number(value).toLocaleString("en-US", {
+        maximumFractionDigits: 0
+    });
+}
+
+function formatPercent(value) {
+    if (value === null || value === undefined) return "—";
+
+    const rounded = Math.abs(value) < 0.05
+        ? 0
+        : value;
+
+    return (rounded > 0 ? "+" : "") +
+        rounded.toFixed(1) + "%";
+}
+
+function getChangeClass(value) {
+    if (value === null || value === undefined) return "neutral";
+
+    if (value < 0) return "down";
+    if (value > 0) return "up";
+
+    return "neutral";
+}
+
+function changeMarkup(value) {
+    if (value === null || value === undefined) {
+        return '<span class="change neutral">—</span>';
+    }
+
+    return '<span class="change ' +
+        getChangeClass(value) + '">' +
+        formatPercent(value) + '</span>';
+}
+
+function safeText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+
+/* =========================================
+   REPORT CLASSIFICATION
+========================================= */
+
+function isBoroughReport(name) {
+    const boroughNames = [
+        "Bronx North",
+        "Bronx South",
+        "Brooklyn North",
+        "Brooklyn South",
+        "Manhattan North",
+        "Manhattan South",
+        "Midtown North Precinct",
+        "Midtown South Precinct",
+        "Queens North",
+        "Queens South",
+        "Staten Island"
+    ];
+
+    return boroughNames.includes(name);
+}
+
+function reportType(name) {
+    if (isBoroughReport(name)) {
+        return "Borough Report";
+    }
+
+    if (name === "Central Park Precinct") {
+        return "Precinct Report";
+    }
+
+    return "Precinct Report";
+}
+
+function precinctSort(a, b) {
+    function numberFromName(name) {
+        const match = name.match(/\d+/);
+        return match ? Number(match[0]) : 999;
+    }
+
+    return numberFromName(a.name) - numberFromName(b.name);
+}
+
+
+/* =========================================
+   LOAD MANIFEST AND DIRECTORY
+========================================= */
+
+async function initialize() {
+    const status = document.getElementById("directoryStatus");
+
+    try {
+        status.textContent = "Loading NYPD crime reports...";
+
+        const response = await fetch(
+            MANIFEST_URL + "?v=" + Date.now(),
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Could not load manifest.json (" +
+                response.status + ")."
+            );
+        }
+
+        const filenames = await response.json();
+
+        if (!Array.isArray(filenames)) {
+            throw new Error("The report manifest is not valid.");
+        }
+
+        reports = filenames
+            .filter(name =>
+                typeof name === "string" &&
+                name.toLowerCase().endsWith(".csv")
+            )
+            .map(name => ({
+                name: name.replace(/\.csv$/i, ""),
+                filename: name,
+                url: DATA_DIRECTORY +
+                    encodeURIComponent(name)
+            }));
+
+        reports.sort((a, b) =>
+            a.name.localeCompare(b.name, undefined, {
+                numeric: true,
+                sensitivity: "base"
+            })
+        );
+
+        renderDirectory();
+
+        status.textContent = reports.length
+            ? ""
+            : "No reports were found.";
+
+    } catch (error) {
+        console.error(error);
+
+        status.textContent =
+            "Unable to load reports. Check that manifest.json " +
+            "exists inside crime_stats/files/. " +
+            error.message;
+    }
+}
+
+
+/* =========================================
+   DIRECTORY RENDERING
+========================================= */
+
+function createReportCard(report) {
+    const card = document.createElement("button");
+
+    card.type = "button";
+    card.className = "report-card";
+
+    card.innerHTML = `
+        <span>
+            <strong>${safeText(report.name)}</strong>
+            <span class="report-type">
+                ${reportType(report.name)}
+            </span>
+        </span>
+        <span class="report-arrow">›</span>
+    `;
+
+    card.addEventListener("click", () => {
+        openReport(report);
+    });
+
+    return card;
+}
+
+function renderDirectory() {
+    const query = clean(
+        document.getElementById("reportSearch").value
+    ).toLowerCase();
+
+    const filtered = reports.filter(report =>
+        report.name.toLowerCase().includes(query)
+    );
+
+    const boroughs = filtered.filter(report =>
+        isBoroughReport(report.name)
+    );
+
+    const precincts = filtered.filter(report =>
+        !isBoroughReport(report.name)
+    ).sort(precinctSort);
+
+    const boroughContainer =
+        document.getElementById("boroughReports");
+
+    const precinctContainer =
+        document.getElementById("precinctReports");
+
+    boroughContainer.replaceChildren();
+    precinctContainer.replaceChildren();
+
+    boroughs.forEach(report =>
+        boroughContainer.appendChild(createReportCard(report))
+    );
+
+    precincts.forEach(report =>
+        precinctContainer.appendChild(createReportCard(report))
+    );
+
+    if (!boroughs.length) {
+        boroughContainer.innerHTML =
+            '<div class="empty-state">No matching borough reports.</div>';
+    }
+
+    if (!precincts.length) {
+        precinctContainer.innerHTML =
+            '<div class="empty-state">No matching precinct reports.</div>';
+    }
+
+    document.getElementById("boroughCount").textContent =
+        boroughs.length + " reports";
+
+    document.getElementById("precinctCount").textContent =
+        precincts.length + " reports";
+
+    document.getElementById("reportCount").textContent =
+        filtered.length + " of " + reports.length + " reports";
+}
+
+document.getElementById("reportSearch")
+    .addEventListener("input", renderDirectory);
+
+
+/* =========================================
+   REPORT DATA EXTRACTION
+========================================= */
+
+function extractReport(rows) {
+    const report = {
+        rows: rows,
+        name: "",
+        period: "",
+        currentYear: "",
+        priorYear: "",
+        crimeRows: [],
+        historicalRows: [],
+        total: null
+    };
+
+    // Report name and reporting period
+    for (const row of rows) {
+        const joined = row.join(" ");
+
+        if (joined.includes("Precinct,") ||
+            joined.includes("Staten Island,")) {
+            const match = joined.match(
+                /(Bronx North|Bronx South|Brooklyn North|Brooklyn South|Manhattan North|Manhattan South|Midtown North Precinct|Midtown South Precinct|Queens North|Queens South|Staten Island|\d+(?:st|nd|rd|th) Precinct)/
+            );
+
+            if (match) report.name = match[1];
+        }
+
+        if (joined.includes("Report Covering the Week")) {
+            report.period = joined
+                .replace(/.*Report Covering the Week/, "")
+                .trim();
+        }
+    }
+
+    // Find the header row containing reporting years
+    let yearHeaderIndex = -1;
+
+    for (let i = 0; i < rows.length; i++) {
+        if (
+            clean(rows[i][2]) === "2026" ||
+            /^\d{4}$/.test(clean(rows[i][2]))
+        ) {
+            if (
+                clean(rows[i][3]) === "2025" ||
+                /^\d{4}$/.test(clean(rows[i][3]))
+            ) {
+                yearHeaderIndex = i;
+                break;
+            }
+        }
+    }
+
+    // Locate data rows and historical data
+    let inHistorical = false;
+
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const label = clean(row[0]);
+
+        if (label === "Historical Perspective") {
+            inHistorical = true;
+            continue;
+        }
+
+        if (inHistorical) {
+            if (label && !label.startsWith("(")) {
+                report.historicalRows.push(row);
+            }
+            continue;
+        }
+
+        if (
+            !label ||
+            label === "Crime Complaints" ||
+            label === "Traffic Statistics" ||
+            label === "Historical Perspective"
+        ) {
+            continue;
+        }
+
+        if (i <= yearHeaderIndex) continue;
+
+        const current = numberValue(row[8]);
+        const prior = numberValue(row[9]);
+        const ytdChange = numberValue(row[10]);
+
+        const item = {
+            label: label,
+            week: numberValue(row[2]),
+            priorWeek: numberValue(row[3]),
+            weekChange: numberValue(row[4]),
+            days28: numberValue(row[5]),
+            prior28: numberValue(row[6]),
+            change28: numberValue(row[7]),
+            current: current,
+            prior: prior,
+            change: ytdChange
+        };
+
+        report.crimeRows.push(item);
+
+        if (label.toUpperCase() === "TOTAL") {
+            report.total = item;
+        }
+    }
+
+    if (yearHeaderIndex >= 0) {
+        report.currentYear = clean(
+            rows[yearHeaderIndex][2]
+        );
+
+        report.priorYear = clean(
+            rows[yearHeaderIndex][3]
+        );
+    }
+
+    return report;
+}
+
+
+/* =========================================
+   DASHBOARD
+========================================= */
+
+async function openReport(report) {
+    activeReport = report;
+
+    document.getElementById("directoryView")
+        .classList.add("hidden");
+
+    document.getElementById("dashboardView")
+        .classList.remove("hidden");
+
+    document.getElementById("dashboardTitle").textContent =
+        report.name;
+
+    document.getElementById("breadcrumbName").textContent =
+        report.name;
+
+    document.getElementById("reportMeta").textContent =
+        "Loading report data...";
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    try {
+        const response = await fetch(
+            report.url + "?v=" + Date.now(),
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to download CSV.");
+        }
+
+        const csvText = await response.text();
+        const rows = parseCSV(csvText);
+        const data = extractReport(rows);
+
+        renderDashboard(data, report);
+
+    } catch (error) {
+        console.error(error);
+
+        document.getElementById("reportMeta").textContent =
+            "Unable to load this report: " + error.message;
+    }
+}
+
+
+function renderDashboard(data, report) {
+    const total = data.total;
+
+    if (!total) {
+        document.getElementById("reportMeta").textContent =
+            "The report loaded, but a TOTAL row could not be identified.";
+        return;
+    }
+
+    document.getElementById("reportMeta").textContent =
+        (data.period || "NYPD CompStat Report") +
+        " · " +
+        reportType(report.name);
+
+    // Headline metrics
+    document.getElementById("metricYtd").textContent =
+        formatNumber(total.current);
+
+    document.getElementById("metricPrior").textContent =
+        formatNumber(total.prior);
+
+    document.getElementById("metric28").textContent =
+        formatNumber(total.days28);
+
+    document.getElementById("metricWeek").textContent =
+        formatNumber(total.week);
+
+    document.getElementById("metricYtdChange").innerHTML =
+        changeMarkup(total.change) + " vs. prior year";
+
+    document.getElementById("metric28Change").innerHTML =
+        changeMarkup(total.change28) + " vs. prior 28 days";
+
+    document.getElementById("metricWeekChange").innerHTML =
+        changeMarkup(total.weekChange) + " vs. prior week";
+
+    renderCrimeBars(data);
+    renderMajorCrime(data);
+    renderCrimeTable(data);
+    renderHistorical(data);
+}
+
+
+/* =========================================
+   CRIME CATEGORY BARS
+========================================= */
+
+function renderCrimeBars(data) {
+    const container = document.getElementById("crimeBars");
+
+    container.replaceChildren();
+
+    const excluded = [
+        "TOTAL",
+        "TRANSIT",
+        "HOUSING",
+        "TRAFFIC FATALITIES"
+    ];
+
+    const items = data.crimeRows
+        .filter(item =>
+            item.current !== null &&
+            !excluded.includes(item.label.toUpperCase())
+        )
+        .sort((a, b) => b.current - a.current);
+
+    const maximum = Math.max(
+        1,
+        ...items.map(item => item.current)
+    );
+
+    items.forEach(item => {
+        const bar = document.createElement("div");
+        bar.className = "bar-item";
+
+        const width = Math.max(
+            0,
+            Math.min(100, item.current / maximum * 100)
+        );
+
+        bar.innerHTML = `
+            <div class="bar-top">
+                <span class="bar-label">${safeText(item.label)}</span>
+                <span class="bar-value">${formatNumber(item.current)}</span>
+            </div>
+            <div class="bar-track">
+                <div class="bar-fill" style="width:${width}%"></div>
+            </div>
+        `;
+
+        container.appendChild(bar);
+    });
+}
+
+
+/* =========================================
+   MAJOR CRIME TABLE
+========================================= */
+
+function renderMajorCrime(data) {
+    const tbody = document.getElementById("majorCrimeTable");
+
+    tbody.replaceChildren();
+
+    const major = [
+        "Murder",
+        "Rape",
+        "Robbery",
+        "Fel. Assault",
+        "Burglary",
+        "Gr. Larceny",
+        "G.L.A."
+    ];
+
+    major.forEach(label => {
+        const item = data.crimeRows.find(row =>
+            row.label.toLowerCase() === label.toLowerCase()
+        );
+
+        if (!item) return;
+
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+            <td>${safeText(item.label)}</td>
+            <td>${formatNumber(item.current)}</td>
+            <td>${formatNumber(item.prior)}</td>
+            <td>${changeMarkup(item.change)}</td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+}
+
+
+/* =========================================
+   COMPLETE CRIME TABLE
+========================================= */
+
+function renderCrimeTable(data) {
+    const tbody = document.getElementById("crimeTable");
+
+    tbody.replaceChildren();
+
+    data.crimeRows.forEach(item => {
+        const tr = document.createElement("tr");
+
+        if (item.label.toUpperCase() === "TOTAL") {
+            tr.className = "total-row";
+        }
+
+        tr.innerHTML = `
+            <td>${safeText(item.label)}</td>
+            <td>${formatNumber(item.week)}</td>
+            <td>${formatNumber(item.priorWeek)}</td>
+            <td>${changeMarkup(item.weekChange)}</td>
+            <td>${formatNumber(item.days28)}</td>
+            <td>${formatNumber(item.prior28)}</td>
+            <td>${changeMarkup(item.change28)}</td>
+            <td>${formatNumber(item.current)}</td>
+            <td>${formatNumber(item.prior)}</td>
+            <td>${changeMarkup(item.change)}</td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+}
+
+
+/* =========================================
+   HISTORICAL PERSPECTIVE
+========================================= */
+
+function renderHistorical(data) {
+    const head = document.getElementById("historicalHead");
+    const body = document.getElementById("historicalBody");
+
+    head.replaceChildren();
+    body.replaceChildren();
+
+    const rows = data.historicalRows;
+
+    if (!rows.length) {
+        body.innerHTML =
+            '<tr><td colspan="12">No historical data available.</td></tr>';
+        return;
+    }
+
+    // Locate the row containing the historical year headings
+    const headerIndex = rows.findIndex(row =>
+        row.some(cell => /^\d{4}$/.test(clean(cell)))
+    );
+
+    if (headerIndex < 0) {
+        body.innerHTML =
+            '<tr><td colspan="12">Historical headings unavailable.</td></tr>';
+        return;
+    }
+
+    const headerRow = rows[headerIndex];
+
+    const headers = headerRow.map(cell => clean(cell));
+
+    const headerTr = document.createElement("tr");
+
+    headerTr.innerHTML = headers.map((cell, index) => {
+        if (index === 0) {
+            return "<th>Category</th>";
+        }
+
+        if (!cell) return "<th></th>";
+
+        return "<th>" + safeText(cell) + "</th>";
+    }).join("");
+
+    head.appendChild(headerTr);
+
+    rows.slice(headerIndex + 1).forEach(row => {
+        const label = clean(row[0]);
+
+        if (!label) return;
+
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = row.map((cell, index) => {
+            if (index === 0) {
+                return "<td>" + safeText(cell) + "</td>";
+            }
+
+            const value = clean(cell);
+
+            if (!value || value.includes("***")) {
+                return "<td>—</td>";
+            }
+
+            const numeric = numberValue(value);
+
+            return "<td>" +
+                (numeric === null
+                    ? safeText(value)
+                    : formatNumber(numeric)) +
+                "</td>";
+        }).join("");
+
+        if (label.toUpperCase() === "TOTAL") {
+            tr.className = "total-row";
+        }
+
+        body.appendChild(tr);
+    });
+}
+
+
+/* =========================================
+   NAVIGATION
+========================================= */
+
+function showDirectory() {
+    document.getElementById("dashboardView")
+        .classList.add("hidden");
+
+    document.getElementById("directoryView")
+        .classList.remove("hidden");
+
+    activeReport = null;
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+
+/* =========================================
+   THEME
+========================================= */
+
+function toggleTheme() {
+    const current =
+        document.documentElement.getAttribute("data-theme");
+
+    const next = current === "dark" ? "light" : "dark";
+
+    document.documentElement.setAttribute("data-theme", next);
+
+    document.getElementById("themeButton").textContent =
+        next === "dark" ? "☀" : "☾";
+}
+
+
+/* =========================================
+   START
+========================================= */
+
+initialize();
+
+</script>
+
 </body>
 </html>
