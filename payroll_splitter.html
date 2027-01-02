@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -38,6 +39,7 @@ button:disabled{opacity:.4;cursor:default}
 .download-item button{flex-shrink:0;padding:.4rem .7rem;font-size:.8rem;margin:0}
 .summary,.instructions{color:var(--mute);font-size:.85rem;line-height:1.5}
 @media(max-width:520px){.container{padding:2rem 1rem}.stats{grid-template-columns:1fr 1fr}.card{padding:1rem}.download-item{align-items:flex-start;flex-direction:column}.download-item button{align-self:flex-start}}
+
 .version-bar{display:flex;flex-direction:column;gap:.15rem;margin:0 0 1rem;padding:.7rem .85rem;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--go);border-radius:5px}
 .version-name{font-size:.85rem;font-weight:700;color:var(--ink)}
 .version-date{font-size:.75rem;color:var(--mute)}
@@ -47,24 +49,25 @@ button:disabled{opacity:.4;cursor:default}
 </head>
 
 <body>
+
 <div class="container">
 
   <div class="version-bar" aria-label="Code version information">
-    <div class="version-name">CODE VERSION: Blue Ledger Payroll TaxID Matcher — v2.1.0 (Indexed Processing)</div>
-    <div class="version-date">LAST CHANGED: January 1, 2027 at 7:01:33 PM EST</div>
+    <div class="version-name">CODE VERSION: Blue Ledger Payroll TaxID Matcher — v2.4.0 (Fiscal-Year Matched/Not-Matched Files)</div>
+    <div class="version-date">LAST CHANGED: January 1, 2027 at 7:18:19 PM EST</div>
   </div>
 
   <h1>Payroll TaxID Matcher & CSV Splitter</h1>
 
   <div class="subtitle">
-    Match payroll records against the officer directory, add TaxIDs,
-    and create separate payroll CSV files for each unique title description.
+    Match payroll records against the officer directory, add TaxIDs, and generate separate MATCHED and NOT_MATCHED CSV files for each fiscal year.
   </div>
 
   <div class="card">
     <h2>1. Upload CSV Files</h2>
 
     <div class="upload-grid">
+
       <div class="upload-box">
         <label for="payroll">Payroll CSV</label>
         <input type="file" id="payroll" accept=".csv,text/csv">
@@ -82,6 +85,7 @@ button:disabled{opacity:.4;cursor:default}
           and TaxID values.
         </div>
       </div>
+
     </div>
 
     <div class="actions">
@@ -99,6 +103,7 @@ button:disabled{opacity:.4;cursor:default}
     <h2>2. Processing Results</h2>
 
     <div class="stats">
+
       <div class="stat">
         <div class="stat-label">Total Payroll Records</div>
         <div class="stat-value" id="total">0</div>
@@ -115,19 +120,22 @@ button:disabled{opacity:.4;cursor:default}
       </div>
 
       <div class="stat">
-        <div class="stat-label">Unique Titles</div>
-        <div class="stat-value" id="titles">0</div>
+        <div class="stat-label">Output Files</div>
+        <div class="stat-value" id="titles">2</div>
       </div>
+
     </div>
 
     <div id="details" class="status"></div>
   </div>
 
   <div class="card">
-    <h2>3. Download Individual CSV Files</h2>
+    <h2>3. Download Fiscal-Year CSV Files</h2>
+
     <div id="downloadSummary" class="summary">
       No files have been generated yet.
     </div>
+
     <div id="downloadList" class="download-list"></div>
   </div>
 
@@ -145,7 +153,8 @@ const aliases = {
   last: ["last name", "lastname", "last", "surname", "employee last name"],
   middle: ["middle initial", "middleinitial", "middle name", "mi", "middle"],
   date: ["agency start date", "appointment date", "date of appointment", "hire date", "start date"],
-  title: ["title description", "titledescription", "title", "rank", "job title", "position"]
+  title: ["title description", "titledescription", "title", "rank", "job title", "position"],
+  fiscalYear: ["fiscal year", "fiscalyear", "fy", "payroll fiscal year", "payroll year"]
 };
 
 const normalizeHeader = value =>
@@ -174,11 +183,9 @@ function normalizeDate(value) {
   if (!Number.isNaN(parsed.getTime())) {
     return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
   }
-
   return normalizeText(s);
 }
 
-/* CSV parser: supports quoted commas, escaped quotes, and quoted newlines. */
 function parseCSV(text) {
   text = String(text ?? "").replace(/^\uFEFF/, "");
   const rows = [];
@@ -235,7 +242,6 @@ function mapColumns(headers) {
     const accepted = new Set(options.map(normalizeHeader));
     result[key] = normalized.findIndex(h => accepted.has(h));
   }
-
   return result;
 }
 
@@ -243,17 +249,15 @@ function validateHeaders(payrollHeaders, officerHeaders) {
   const p = mapColumns(payrollHeaders);
   const o = mapColumns(officerHeaders);
 
-  const missingPayroll = ["first", "last", "date", "title"].filter(k => p[k] < 0);
+  const missingPayroll = ["first", "last", "date", "fiscalYear"].filter(k => p[k] < 0);
   const missingOfficer = ["first", "last", "date", "taxid"].filter(k => o[k] < 0);
 
   if (missingPayroll.length) {
     throw new Error("Payroll CSV is missing required columns: " + missingPayroll.join(", "));
   }
-
   if (missingOfficer.length) {
     throw new Error("Officers CSV is missing required columns: " + missingOfficer.join(", "));
   }
-
   return { p, o };
 }
 
@@ -264,11 +268,9 @@ function csvEscape(value) {
 
 function makeCSV(headers, rows) {
   const lines = [headers.map(csvEscape).join(",")];
-
   for (let i = 0; i < rows.length; i++) {
     lines.push(rows[i].map(csvEscape).join(","));
   }
-
   return lines.join("\r\n");
 }
 
@@ -276,9 +278,7 @@ function makePersonKey(first, last, date) {
   return JSON.stringify([first, last, date]);
 }
 
-/* Build the officer lookup once instead of scanning the entire officer file
-   for every payroll record. */
-function buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders) {
+function buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders, p) {
   const index = new Map();
   const payrollHeaderMap = new Map();
   const officerHeaderMap = new Map();
@@ -294,7 +294,6 @@ function buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders) {
   ]);
 
   const shared = [];
-
   for (const [key, pIndex] of payrollHeaderMap) {
     if (officerHeaderMap.has(key) && !excluded.has(key)) {
       shared.push({ pIndex, oIndex: officerHeaderMap.get(key) });
@@ -305,12 +304,11 @@ function buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders) {
     const first = normalizeText(row[o.first]);
     const last = normalizeText(row[o.last]);
     const date = normalizeDate(row[o.date]);
-
     if (!first || !last || !date) continue;
 
     const key = makePersonKey(first, last, date);
-
     const candidate = {
+      row,
       taxid: clean(row[o.taxid]),
       middle: o.middle >= 0 ? normalizeText(row[o.middle]) : "",
       sharedValues: shared.map(c => normalizeText(row[c.oIndex]))
@@ -334,7 +332,6 @@ function findTaxID(payrollRow, p, officerIndex, shared) {
   }
 
   const candidates = officerIndex.get(makePersonKey(first, last, date));
-
   if (!candidates?.length) {
     return { ok: false, reason: "No matching officer found" };
   }
@@ -343,7 +340,6 @@ function findTaxID(payrollRow, p, officerIndex, shared) {
 
   if (pool.length > 1 && p.middle >= 0) {
     const middle = normalizeText(payrollRow[p.middle]);
-
     if (middle) {
       const narrowed = pool.filter(c => c.middle === middle);
       if (narrowed.length) pool = narrowed;
@@ -363,15 +359,12 @@ function findTaxID(payrollRow, p, officerIndex, shared) {
       for (let i = 0; i < shared.length; i++) {
         const pv = normalizeText(payrollRow[shared[i].pIndex]);
         const ov = candidate.sharedValues[i];
-
         if (!pv || !ov) continue;
-
         if (pv === ov) matches++;
         else conflicts++;
       }
 
-      if (matches > bestMatches ||
-          (matches === bestMatches && conflicts < bestConflicts)) {
+      if (matches > bestMatches || (matches === bestMatches && conflicts < bestConflicts)) {
         best = candidate;
         bestMatches = matches;
         bestConflicts = conflicts;
@@ -407,11 +400,7 @@ function safeFilename(value) {
 function uniqueFilename(base, used) {
   let name = base + ".csv";
   let n = 2;
-
-  while (used.has(name.toLowerCase())) {
-    name = `${base}_${n++}.csv`;
-  }
-
+  while (used.has(name.toLowerCase())) name = `${base}_${n++}.csv`;
   used.add(name.toLowerCase());
   return name;
 }
@@ -420,14 +409,11 @@ function downloadCSV(filename, content) {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-
   a.href = url;
   a.download = filename;
-
   document.body.appendChild(a);
   a.click();
   a.remove();
-
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
@@ -452,9 +438,8 @@ function renderDownloads() {
   }
 
   list.replaceChildren(fragment);
-
   $("downloadSummary").textContent =
-    `${generatedFiles.length.toLocaleString()} CSV file(s) generated. Download files individually or use the ZIP option.`;
+    `${generatedFiles.length.toLocaleString()} CSV files generated, with each filename beginning with its payroll fiscal year.`;
 }
 
 function setStatus(message, kind = "") {
@@ -464,11 +449,9 @@ function setStatus(message, kind = "") {
 
 async function processFiles() {
   const processButton = $("process");
-
   processButton.disabled = true;
   $("zip").disabled = true;
   $("folder").disabled = true;
-
   generatedFiles = [];
   $("downloadList").replaceChildren();
   $("downloadSummary").textContent = "Processing...";
@@ -477,7 +460,6 @@ async function processFiles() {
   try {
     const payrollFile = $("payroll").files[0];
     const officerFile = $("officers").files[0];
-
     if (!payrollFile || !officerFile) {
       throw new Error("Please select both the payroll CSV and officers CSV.");
     }
@@ -492,7 +474,6 @@ async function processFiles() {
 
     const payrollData = parseCSV(payrollText);
     const officerData = parseCSV(officerText);
-
     if (payrollData.length < 2) throw new Error("Payroll CSV has no data rows.");
     if (officerData.length < 2) throw new Error("Officers CSV has no data rows.");
 
@@ -500,97 +481,87 @@ async function processFiles() {
     const officerHeaders = officerData[0];
     const payrollRows = payrollData.slice(1);
     const officerRows = officerData.slice(1);
-
     const { p, o } = validateHeaders(payrollHeaders, officerHeaders);
 
     setStatus("Building officer lookup index...");
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const { index: officerIndex, shared } =
-      buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders);
+      buildOfficerIndex(officerRows, o, payrollHeaders, officerHeaders, p);
 
-    const groups = new Map();
-    const unmatchedRows = [];
+    const fiscalYearGroups = new Map();
     let matched = 0;
     const total = payrollRows.length;
 
-    // Batch processing keeps the page responsive during large imports.
     const batchSize = 12000;
-
     for (let start = 0; start < total; start += batchSize) {
       const stop = Math.min(start + batchSize, total);
 
       for (let i = start; i < stop; i++) {
         const row = payrollRows[i];
-        const title = clean(row[p.title]);
+        const rawFiscalYear = clean(row[p.fiscalYear]);
+        const fiscalYear = rawFiscalYear || "UNKNOWN_FISCAL_YEAR";
+        const fiscalKey = normalizeText(fiscalYear);
 
-        const result = title
-          ? findTaxID(row, p, officerIndex, shared)
-          : { ok: false, reason: "Missing title description" };
+        if (!fiscalYearGroups.has(fiscalKey)) {
+          fiscalYearGroups.set(fiscalKey, {
+            fiscalYear,
+            matchedRows: [],
+            unmatchedRows: []
+          });
+        }
 
-        if (result.ok) {
+        const group = fiscalYearGroups.get(fiscalKey);
+        const result = findTaxID(row, p, officerIndex, shared);
+
+        if (result.ok && result.taxid) {
           matched++;
-
-          const key = normalizeText(title);
-          let group = groups.get(key);
-
-          if (!group) {
-            groups.set(key, group = { title, rows: [] });
-          }
-
-          // TaxID is deliberately the first output column.
-          group.rows.push([result.taxid, ...row]);
+          group.matchedRows.push([result.taxid, ...row]);
         } else {
-          unmatchedRows.push([...row, result.reason]);
+          group.unmatchedRows.push([
+            ...row,
+            result.reason || "No matching officer / TaxID found"
+          ]);
         }
       }
 
-      setStatus(
-        `Matching payroll records: ${stop.toLocaleString()} / ${total.toLocaleString()}...`
-      );
-
-      if (stop < total) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-      }
+      setStatus(`Matching payroll records: ${stop.toLocaleString()} / ${total.toLocaleString()}...`);
+      if (stop < total) await new Promise(resolve => setTimeout(resolve, 0));
     }
 
-    setStatus("Creating CSV files...");
+    setStatus("Creating fiscal-year CSV files...");
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    const usedNames = new Set();
-    const outputHeader = ["taxid", ...payrollHeaders];
+    generatedFiles = [];
+    const usedFilenames = new Set();
 
-    for (const group of groups.values()) {
-      const filename = uniqueFilename(safeFilename(group.title), usedNames);
+    for (const group of fiscalYearGroups.values()) {
+      const yearPrefix = safeFilename(group.fiscalYear);
+      const matchedName = uniqueFilename(`${yearPrefix}_MATCHED`, usedFilenames);
+      const notMatchedName = uniqueFilename(`${yearPrefix}_NOT_MATCHED`, usedFilenames);
 
       generatedFiles.push({
-        name: filename,
-        content: makeCSV(outputHeader, group.rows)
+        name: matchedName,
+        content: makeCSV(["taxid", ...payrollHeaders], group.matchedRows)
       });
-    }
 
-    if (unmatchedRows.length) {
       generatedFiles.push({
-        name: uniqueFilename("UNMATCHED_OFFICERS", usedNames),
-        content: makeCSV(
-          [...payrollHeaders, "MATCH_STATUS"],
-          unmatchedRows
-        )
+        name: notMatchedName,
+        content: makeCSV([...payrollHeaders, "MATCH_STATUS"], group.unmatchedRows)
       });
     }
 
     $("total").textContent = total.toLocaleString();
     $("matched").textContent = matched.toLocaleString();
     $("unmatched").textContent = (total - matched).toLocaleString();
-    $("titles").textContent = groups.size.toLocaleString();
+    $("titles").textContent = generatedFiles.length.toLocaleString();
 
     $("details").textContent =
       `Indexed ${officerRows.length.toLocaleString()} officer records. ` +
       `${shared.length} additional shared column(s) were available for disambiguation. ` +
-      "Unmatched and ambiguous payroll records are placed in the consolidated unmatched file.";
+      "Records are separated by fiscal year, with one MATCHED and one NOT_MATCHED file for each year.";
 
     renderDownloads();
-
     $("zip").disabled = generatedFiles.length === 0;
     $("folder").disabled = generatedFiles.length === 0;
 
@@ -598,12 +569,10 @@ async function processFiles() {
       `Processing complete: ${matched.toLocaleString()} matched and ${(total - matched).toLocaleString()} unmatched payroll records.`,
       "success"
     );
-
   } catch (error) {
     console.error(error);
     setStatus(error.message || "An unexpected processing error occurred.", "error");
     $("downloadSummary").textContent = "No files generated.";
-
   } finally {
     processButton.disabled = false;
   }
@@ -613,10 +582,7 @@ async function saveFolder() {
   if (!generatedFiles.length) return;
 
   if (!window.showDirectoryPicker) {
-    setStatus(
-      "Folder saving is not supported in this browser. Use Download All as ZIP.",
-      "error"
-    );
+    setStatus("Folder saving is not supported in this browser. Use Download All as ZIP.", "error");
     return;
   }
 
@@ -626,13 +592,11 @@ async function saveFolder() {
     for (const file of generatedFiles) {
       const handle = await directory.getFileHandle(file.name, { create: true });
       const writable = await handle.createWritable();
-
       await writable.write(file.content);
       await writable.close();
     }
 
     setStatus("All generated CSV files were saved to the selected folder.", "success");
-
   } catch (error) {
     if (error.name !== "AbortError") {
       setStatus("Could not save files: " + error.message, "error");
@@ -644,10 +608,7 @@ async function downloadZIP() {
   if (!generatedFiles.length) return;
 
   if (!window.JSZip) {
-    setStatus(
-      "ZIP support did not load. Check your internet connection or download the CSV files individually.",
-      "error"
-    );
+    setStatus("ZIP support did not load. Check your internet connection or download the CSV files individually.", "error");
     return;
   }
 
@@ -659,28 +620,20 @@ async function downloadZIP() {
     }
 
     const blob = await zip.generateAsync(
-      {
-        type: "blob",
-        compression: "DEFLATE",
-        compressionOptions: { level: 4 }
-      },
+      { type: "blob", compression: "DEFLATE", compressionOptions: { level: 4 } },
       metadata => setStatus(`Building ZIP: ${Math.round(metadata.percent)}%...`)
     );
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-
     a.href = url;
-    a.download = "PAYROLL_SPLIT_FILES.zip";
-
+    a.download = "PAYROLL_FISCAL_YEAR_FILES.zip";
     document.body.appendChild(a);
     a.click();
     a.remove();
-
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 
     setStatus("ZIP file generated and download started.", "success");
-
   } catch (error) {
     setStatus("Could not create ZIP: " + error.message, "error");
   }
